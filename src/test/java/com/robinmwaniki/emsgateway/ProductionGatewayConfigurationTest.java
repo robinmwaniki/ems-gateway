@@ -35,8 +35,8 @@ class ProductionGatewayConfigurationTest {
                 .block();
 
         assertThat(upstreams)
-                .containsEntry("ems-api", "https://api.example.test")
-                .containsEntry("finance", "https://finance.example.test")
-                .containsEntry("frontend", "https://app.example.test");
+                .containsEntry("ems-api", "https://api.example.test:443")
+                .containsEntry("finance", "https://finance.example.test:443")
+                .containsEntry("frontend", "https://app.example.test:443");
     }
 }
