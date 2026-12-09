@@ -1,0 +1,67 @@
+server:
+  port: ${GATEWAY_PORT:9000}
+  shutdown: graceful
+  # Only enable framework forwarded-header handling behind a trusted ingress
+  # that removes client-supplied Forwarded/X-Forwarded headers first.
+  forward-headers-strategy: ${SERVER_FORWARD_HEADERS_STRATEGY:none}
+
+spring:
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${KEYCLOAK_ISSUER_URI}
+          jwk-set-uri: ${KEYCLOAK_JWK_SET_URI}
+          audiences: ems-api
+  cloud:
+    gateway:
+      server:
+        webflux:
+          globalcors:
+            add-to-simple-url-handler-mapping: true
+            cors-configurations:
+              '[/api/**]':
+                allowed-origins: ${CORS_ALLOWED_ORIGINS}
+                allowed-methods: GET,POST,PUT,PATCH,DELETE,OPTIONS
+                allowed-headers: Authorization,Content-Type,X-Request-Id
+                exposed-headers: X-Request-Id
+                allow-credentials: false
+                max-age: 3600
+          routes:
+            - id: ems-api
+              uri: ${EMS_API_URL}
+              predicates:
+                - Path=/api/**
+            - id: finance
+              uri: ${FINANCE_URL}
+              predicates:
+                - Path=/finance/**
+              filters:
+                - StripPrefix=1
+            - id: frontend
+              uri: ${FRONTEND_URL}
+              order: 1000
+              predicates:
+                - Path=/**
+
+management:
+  endpoints:
+    enabled-by-default: false
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      enabled: true
+      show-details: never
+      probes:
+        enabled: true
+        add-additional-paths: true
+  health:
+    defaults:
+      enabled: true
+
+logging:
+  level:
+    root: INFO
+    com.robinmwaniki.gateway: INFO
