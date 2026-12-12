@@ -48,16 +48,31 @@ public class GatewayExceptionHandler implements WebExceptionHandler {
             return writer.write(exchange, HttpStatus.SERVICE_UNAVAILABLE,
                     "UPSTREAM_UNAVAILABLE", "A required upstream service is unavailable.");
         }
-        if (failure instanceof ResponseStatusException responseStatus) {
+        if (cause instanceof ResponseStatusException responseStatus) {
             HttpStatus status = HttpStatus.resolve(responseStatus.getStatusCode().value());
             if (status != null && status.is4xxClientError()) {
                 return writer.write(exchange, responseStatus.getStatusCode(),
                         "REQUEST_REJECTED", safeClientMessage(status));
             }
+            if (status == HttpStatus.BAD_GATEWAY
+                    || status == HttpStatus.SERVICE_UNAVAILABLE
+                    || status == HttpStatus.GATEWAY_TIMEOUT) {
+                return writer.write(exchange, responseStatus.getStatusCode(),
+                        "UPSTREAM_FAILURE", safeUpstreamMessage(status));
+            }
         }
 
         return writer.write(exchange, HttpStatus.INTERNAL_SERVER_ERROR,
                 "GATEWAY_ERROR", "An unexpected gateway error occurred.");
+    }
+
+    private String safeUpstreamMessage(HttpStatus status) {
+        return switch (status) {
+            case BAD_GATEWAY -> "The upstream service returned an invalid response.";
+            case SERVICE_UNAVAILABLE -> "A required upstream service is unavailable.";
+            case GATEWAY_TIMEOUT -> "The upstream service did not respond in time.";
+            default -> "The upstream service failed.";
+        };
     }
 
     private String safeClientMessage(HttpStatus status) {
