@@ -60,7 +60,7 @@ class JwtValidationContractTest {
 
     @Test
     void acceptsValidRsaSignedTokenWithExpectedIssuerAndAudience() throws Exception {
-        Jwt jwt = decoder.decode(token(ISSUER, List.of(AUDIENCE), privateKey));
+        Jwt jwt = decoder.decode(token(ISSUER, List.of(AUDIENCE), privateKey)).block();
 
         assertThat(jwt.getIssuer().toString()).isEqualTo(ISSUER);
         assertThat(jwt.getAudience()).containsExactly(AUDIENCE);
