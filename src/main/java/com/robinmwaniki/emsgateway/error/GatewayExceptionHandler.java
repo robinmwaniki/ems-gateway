@@ -40,6 +40,10 @@ public class GatewayExceptionHandler implements WebExceptionHandler {
             return Mono.error(failure);
         }
 
+        if (cause instanceof PayloadTooLargeException) {
+            return writer.write(exchange, HttpStatus.PAYLOAD_TOO_LARGE,
+                    "REQUEST_TOO_LARGE", "The request body exceeds the maximum allowed size.");
+        }
         if (cause instanceof TimeoutException) {
             return writer.write(exchange, HttpStatus.GATEWAY_TIMEOUT,
                     "UPSTREAM_TIMEOUT", "The upstream service did not respond in time.");
