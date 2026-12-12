@@ -40,6 +40,9 @@ spring:
               predicates:
                 - Path=/api/**
               filters:
+                - name: ConcurrencyBulkhead
+                  args:
+                    maxConcurrentRequests: ${EMS_API_MAX_CONCURRENT_REQUESTS:50}
                 - name: RequestRateLimiter
                   args:
                     key-resolver: "#{@principalOrClientKeyResolver}"
@@ -52,6 +55,9 @@ spring:
                 - Path=/finance/**
               filters:
                 - StripPrefix=1
+                - name: ConcurrencyBulkhead
+                  args:
+                    maxConcurrentRequests: ${FINANCE_MAX_CONCURRENT_REQUESTS:25}
                 - name: RequestRateLimiter
                   args:
                     key-resolver: "#{@principalOrClientKeyResolver}"
