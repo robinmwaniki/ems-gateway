@@ -61,6 +61,10 @@ spring:
               predicates:
                 - Path=/api/**
               filters:
+                - name: CircuitBreaker
+                  args:
+                    name: emsApiCircuitBreaker
+
                 - name: ConcurrencyBulkhead
                   args:
                     maxConcurrentRequests: ${EMS_API_MAX_CONCURRENT_REQUESTS:50}
@@ -75,6 +79,10 @@ spring:
               predicates:
                 - Path=/finance/**
               filters:
+                - name: CircuitBreaker
+                  args:
+                    name: financeCircuitBreaker
+
                 - StripPrefix=1
                 - name: ConcurrencyBulkhead
                   args:
@@ -120,3 +128,23 @@ management:
 logging:
   level:
     com.robinmwaniki.gateway: INFO
+
+resilience4j:
+  circuitbreaker:
+    instances:
+      emsApiCircuitBreaker:
+        slidingWindowType: COUNT_BASED
+        slidingWindowSize: ${GATEWAY_CIRCUIT_BREAKER_WINDOW_SIZE:20}
+        minimumNumberOfCalls: ${GATEWAY_CIRCUIT_BREAKER_MINIMUM_CALLS:5}
+        failureRateThreshold: ${GATEWAY_CIRCUIT_BREAKER_FAILURE_RATE:50}
+        waitDurationInOpenState: ${GATEWAY_CIRCUIT_BREAKER_OPEN_WAIT:30s}
+        permittedNumberOfCallsInHalfOpenState: ${GATEWAY_CIRCUIT_BREAKER_HALF_OPEN_CALLS:3}
+        automaticTransitionFromOpenToHalfOpenEnabled: true
+      financeCircuitBreaker:
+        slidingWindowType: COUNT_BASED
+        slidingWindowSize: ${GATEWAY_CIRCUIT_BREAKER_WINDOW_SIZE:20}
+        minimumNumberOfCalls: ${GATEWAY_CIRCUIT_BREAKER_MINIMUM_CALLS:5}
+        failureRateThreshold: ${GATEWAY_CIRCUIT_BREAKER_FAILURE_RATE:50}
+        waitDurationInOpenState: ${GATEWAY_CIRCUIT_BREAKER_OPEN_WAIT:30s}
+        permittedNumberOfCallsInHalfOpenState: ${GATEWAY_CIRCUIT_BREAKER_HALF_OPEN_CALLS:3}
+        automaticTransitionFromOpenToHalfOpenEnabled: true
