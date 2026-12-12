@@ -8,6 +8,8 @@ import static org.mockito.Mockito.verify;
 import java.net.ConnectException;
 import java.util.concurrent.TimeoutException;
 
+import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
+import io.github.resilience4j.circuitbreaker.CircuitBreaker;
 import io.netty.handler.timeout.ReadTimeoutException;
 
 import tools.jackson.databind.json.JsonMapper;
@@ -41,6 +43,27 @@ class GatewayExceptionHandlerTest {
         assertThat(exchange.getResponse().getStatusCode()).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
         assertThat(exchange.getResponse().getHeaders().getFirst("X-Request-Id")).isNotBlank();
         verify(reporter).capture(failure);
+    }
+
+    @Test
+    void mapsAnOpenCircuitToSafeServiceUnavailableWithoutReportingExpectedRejection() {
+        MockServerWebExchange exchange = exchange();
+        CallNotPermittedException failure = CallNotPermittedException
+                .createCallNotPermittedException(CircuitBreaker.ofDefaults("emsApiCircuitBreaker"));
+
+        handler.handle(exchange, failure).block();
+
+        assertThat(exchange.getResponse().getStatusCode()).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
+        String body = exchange.getResponse().getBodyAsString().block();
+        assertThat(body)
+                .contains("\"status\":503")
+                .contains("\"errorCode\":\"UPSTREAM_UNAVAILABLE\"")
+                .contains("A required upstream service is temporarily unavailable.")
+                .contains("\"path\":\"/api/employees\"")
+                .doesNotContain("emsApiCircuitBreaker");
+        assertThat(exchange.getResponse().getHeaders().getFirst("X-Request-Id"))
+                .isEqualTo("request-12345");
+        verify(reporter, never()).capture(failure);
     }
 
     @Test
