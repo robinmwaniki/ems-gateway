@@ -53,7 +53,6 @@ management:
     health:
       enabled: true
     prometheus:
-      enabled: true
       access: read-only
       show-details: never
       probes:
