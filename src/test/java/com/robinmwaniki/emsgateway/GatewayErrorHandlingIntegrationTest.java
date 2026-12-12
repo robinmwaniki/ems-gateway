@@ -4,6 +4,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webtestclient.autoconfigure.AutoConfigureWebTestClient;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.MediaType;
 import org.springframework.test.web.reactive.server.WebTestClient;
 
 /** Verifies the externally visible gateway error contract. */
@@ -23,7 +24,7 @@ class GatewayErrorHandlingIntegrationTest {
                 .header("X-Request-Id", "request-12345")
                 .exchange()
                 .expectStatus().isUnauthorized()
-                .expectHeader().contentTypeCompatibleWith("application/json")
+                .expectHeader().contentTypeCompatibleWith(MediaType.APPLICATION_JSON)
                 .expectHeader().valueEquals("X-Request-Id", "request-12345")
                 .expectBody()
                 .jsonPath("$.status").isEqualTo(401)
