@@ -34,18 +34,24 @@ public class GatewayBoundaryHeadersFilter implements GlobalFilter, Ordered {
                 .build();
 
         HttpHeaders responseHeaders = sanitized.getResponse().getHeaders();
-        responseHeaders.setIfAbsent("X-Content-Type-Options", "nosniff");
-        responseHeaders.setIfAbsent("X-Frame-Options", "DENY");
-        responseHeaders.setIfAbsent("Referrer-Policy", "no-referrer");
-        responseHeaders.setIfAbsent("Permissions-Policy",
+        setIfMissing(responseHeaders, "X-Content-Type-Options", "nosniff");
+        setIfMissing(responseHeaders, "X-Frame-Options", "DENY");
+        setIfMissing(responseHeaders, "Referrer-Policy", "no-referrer");
+        setIfMissing(responseHeaders, "Permissions-Policy",
                 "camera=(), microphone=(), geolocation=()");
 
-        if (sanitized.getRequest().getURI().getScheme().equalsIgnoreCase("https")) {
-            responseHeaders.setIfAbsent("Strict-Transport-Security",
+        if ("https".equalsIgnoreCase(sanitized.getRequest().getURI().getScheme())) {
+            setIfMissing(responseHeaders, "Strict-Transport-Security",
                     "max-age=31536000; includeSubDomains");
         }
 
         return chain.filter(sanitized);
+    }
+
+    private void setIfMissing(HttpHeaders headers, String name, String value) {
+        if (!headers.containsKey(name)) {
+            headers.set(name, value);
+        }
     }
 
     @Override
