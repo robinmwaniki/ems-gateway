@@ -88,7 +88,7 @@ The second request must return the expected employee profile through the gateway
 
 ## Local development
 
-The root `docker-compose.yml` remains local-only and explicitly selects the `local` profile. It starts version-pinned stub services, Redis with a persistent local volume, and a development Keycloak realm.
+The root `docker-compose.yml` remains local-only and explicitly selects the `local` profile. It starts version-pinned stub services, Redis with a persistent local volume, and a development Keycloak realm. The Maven test suite expects Redis on `localhost:6379`; start it with `docker compose up -d redis` before running `mvn verify` outside CI.
 
 ```bash
 docker compose up --build
@@ -104,6 +104,8 @@ To reset local Keycloak data, use `docker compose down -v`; this permanently del
 Build and test with Java 21:
 
 ```bash
+# Start a local Redis instance first (or use the repository Compose Redis service).
+docker compose up -d redis
 ./mvnw --batch-mode --no-transfer-progress verify
 docker build --tag ems-gateway:ci .
 ```
