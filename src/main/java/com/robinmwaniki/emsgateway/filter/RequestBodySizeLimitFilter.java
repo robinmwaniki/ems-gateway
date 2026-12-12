@@ -61,7 +61,7 @@ public class RequestBodySizeLimitFilter implements GlobalFilter, Ordered {
             @Override
             public Flux<DataBuffer> getBody() {
                 return super.getBody()
-                        .handle((buffer, sink) -> {
+                        .<DataBuffer>handle((buffer, sink) -> {
                             long currentBytes = receivedBytes.addAndGet(buffer.readableByteCount());
                             if (currentBytes > limit) {
                                 DataBufferUtils.release(buffer);
