@@ -57,4 +57,27 @@ class GatewaySecurityIntegrationTest {
                 .expectHeader().valueEquals(HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN,
                         "http://localhost:5173");
     }
+
+    @Test
+    void corsPreflightFromUnconfiguredOriginIsRejected() {
+        webTestClient.method(HttpMethod.OPTIONS)
+                .uri("/api/employees")
+                .header(HttpHeaders.ORIGIN, "https://untrusted.example")
+                .header(HttpHeaders.ACCESS_CONTROL_REQUEST_METHOD, "GET")
+                .exchange()
+                .expectStatus().isForbidden()
+                .expectHeader().doesNotExist(HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN);
+    }
+
+    @Test
+    void corsPreflightDoesNotAllowUnconfiguredRequestHeaders() {
+        webTestClient.method(HttpMethod.OPTIONS)
+                .uri("/api/employees")
+                .header(HttpHeaders.ORIGIN, "http://localhost:5173")
+                .header(HttpHeaders.ACCESS_CONTROL_REQUEST_METHOD, "GET")
+                .header(HttpHeaders.ACCESS_CONTROL_REQUEST_HEADERS, "X-User-Roles")
+                .exchange()
+                .expectStatus().isForbidden()
+                .expectHeader().doesNotExist(HttpHeaders.ACCESS_CONTROL_ALLOW_HEADERS);
+    }
 }
