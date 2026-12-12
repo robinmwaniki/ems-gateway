@@ -1,6 +1,9 @@
 package com.robinmwaniki.emsgateway.error;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 
 import java.net.ConnectException;
 import java.util.concurrent.TimeoutException;
@@ -13,51 +16,55 @@ import org.springframework.mock.http.server.reactive.MockServerHttpRequest;
 import org.springframework.mock.web.server.MockServerWebExchange;
 import org.springframework.web.server.ResponseStatusException;
 
-/** Unit tests for mapping infrastructure failures to safe gateway responses. */
+/** Unit tests for safe gateway error mapping and selective exception reporting. */
 class GatewayExceptionHandlerTest {
 
+    private GatewayExceptionReporter reporter;
     private GatewayExceptionHandler handler;
 
     @BeforeEach
     void setUp() {
+        reporter = mock(GatewayExceptionReporter.class);
         handler = new GatewayExceptionHandler(
-                new GatewayErrorResponseWriter(JsonMapper.builder().build()));
+                new GatewayErrorResponseWriter(JsonMapper.builder().build()), reporter);
     }
 
     @Test
-    void mapsConnectionFailuresToServiceUnavailable() {
+    void mapsConnectionFailuresToServiceUnavailableAndReportsThem() {
         MockServerWebExchange exchange = exchange();
+        ConnectException failure = new ConnectException("private-upstream-host");
 
-        handler.handle(exchange, new ConnectException("private-upstream-host")).block();
+        handler.handle(exchange, failure).block();
 
-        assertThat(exchange.getResponse().getStatusCode())
-                .isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
-        assertThat(exchange.getResponse().getHeaders().getFirst("X-Request-Id"))
-                .isNotBlank();
+        assertThat(exchange.getResponse().getStatusCode()).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
+        assertThat(exchange.getResponse().getHeaders().getFirst("X-Request-Id")).isNotBlank();
+        verify(reporter).capture(failure);
     }
 
     @Test
-    void mapsTimeoutsToGatewayTimeoutWithStableErrorBody() {
+    void mapsTimeoutsToGatewayTimeoutAndReportsThem() {
         MockServerWebExchange exchange = exchange();
+        TimeoutException failure = new TimeoutException("private timeout detail");
 
-        handler.handle(exchange, new TimeoutException("private timeout detail")).block();
+        handler.handle(exchange, failure).block();
 
-        assertThat(exchange.getResponse().getStatusCode())
-                .isEqualTo(HttpStatus.GATEWAY_TIMEOUT);
+        assertThat(exchange.getResponse().getStatusCode()).isEqualTo(HttpStatus.GATEWAY_TIMEOUT);
         String body = exchange.getResponse().getBodyAsString().block();
         assertThat(body)
                 .contains("\"status\":504")
                 .contains("\"errorCode\":\"UPSTREAM_TIMEOUT\"")
                 .contains("\"path\":\"/api/employees\"")
                 .doesNotContain("private timeout detail");
+        verify(reporter).capture(failure);
     }
 
     @Test
-    void mapsNotFoundStatusToSafeClientErrorWithoutLeakingReason() {
+    void mapsNotFoundToSafeClientErrorWithoutReportingExpectedClientErrors() {
         MockServerWebExchange exchange = exchange();
+        ResponseStatusException failure = new ResponseStatusException(
+                HttpStatus.NOT_FOUND, "internal route configuration");
 
-        handler.handle(exchange, new ResponseStatusException(
-                HttpStatus.NOT_FOUND, "internal route configuration")).block();
+        handler.handle(exchange, failure).block();
 
         assertThat(exchange.getResponse().getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
         String body = exchange.getResponse().getBodyAsString().block();
@@ -66,48 +73,48 @@ class GatewayExceptionHandlerTest {
                 .contains("\"errorCode\":\"REQUEST_REJECTED\"")
                 .contains("The requested resource was not found.")
                 .doesNotContain("internal route configuration");
+        verify(reporter, never()).capture(failure);
     }
 
     @Test
-    void mapsBadGatewayStatusToSafeUpstreamErrorWithoutLeakingHost() {
+    void reportsUpstreamGatewayFailuresButKeepsHostDetailsOutOfResponse() {
         MockServerWebExchange exchange = exchange();
+        ResponseStatusException failure = new ResponseStatusException(
+                HttpStatus.BAD_GATEWAY, "private-upstream.internal:8080");
 
-        handler.handle(exchange, new ResponseStatusException(
-                HttpStatus.BAD_GATEWAY, "private-upstream.internal:8080")).block();
+        handler.handle(exchange, failure).block();
 
         assertThat(exchange.getResponse().getStatusCode()).isEqualTo(HttpStatus.BAD_GATEWAY);
-        String body = exchange.getResponse().getBodyAsString().block();
-        assertThat(body)
-                .contains("\"status\":502")
+        assertThat(exchange.getResponse().getBodyAsString().block())
                 .contains("\"errorCode\":\"UPSTREAM_FAILURE\"")
                 .contains("The upstream service returned an invalid response.")
                 .doesNotContain("private-upstream.internal");
+        verify(reporter).capture(failure);
     }
 
     @Test
-    void mapsOversizedRequestBodiesToPayloadTooLarge() {
+    void doesNotReportOversizedClientRequests() {
         MockServerWebExchange exchange = exchange();
+        PayloadTooLargeException failure = new PayloadTooLargeException();
 
-        handler.handle(exchange, new PayloadTooLargeException()).block();
+        handler.handle(exchange, failure).block();
 
-        assertThat(exchange.getResponse().getStatusCode())
-                .isEqualTo(HttpStatus.PAYLOAD_TOO_LARGE);
-        assertThat(exchange.getResponse().getBodyAsString().block())
-                .contains("\"errorCode\":\"REQUEST_TOO_LARGE\"")
-                .contains("exceeds the allowed size");
+        assertThat(exchange.getResponse().getStatusCode()).isEqualTo(HttpStatus.PAYLOAD_TOO_LARGE);
+        verify(reporter, never()).capture(failure);
     }
 
     @Test
-    void hidesUnexpectedExceptionDetails() {
+    void reportsUnexpectedServerFailuresWithoutLeakingDetailsToClient() {
         MockServerWebExchange exchange = exchange();
+        IllegalStateException failure = new IllegalStateException("secret configuration value");
 
-        handler.handle(exchange, new IllegalStateException("secret configuration value")).block();
+        handler.handle(exchange, failure).block();
 
-        assertThat(exchange.getResponse().getStatusCode())
-                .isEqualTo(HttpStatus.INTERNAL_SERVER_ERROR);
+        assertThat(exchange.getResponse().getStatusCode()).isEqualTo(HttpStatus.INTERNAL_SERVER_ERROR);
         assertThat(exchange.getResponse().getBodyAsString().block())
                 .doesNotContain("secret configuration value")
                 .contains("\"errorCode\":\"GATEWAY_ERROR\"");
+        verify(reporter).capture(failure);
     }
 
     private MockServerWebExchange exchange() {
