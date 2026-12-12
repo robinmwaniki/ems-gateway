@@ -5,7 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.net.ConnectException;
 import java.util.concurrent.TimeoutException;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
@@ -20,7 +20,7 @@ class GatewayExceptionHandlerTest {
     @BeforeEach
     void setUp() {
         handler = new GatewayExceptionHandler(
-                new GatewayErrorResponseWriter(new ObjectMapper()));
+                new GatewayErrorResponseWriter(JsonMapper.builder().build()));
     }
 
     @Test
