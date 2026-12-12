@@ -27,7 +27,7 @@ import reactor.netty.http.server.HttpServer;
 
 /**
  * Verifies the application's configured reactive resource-server decoder,
- * not a separately constructed decoder. The JWKS endpoint and API upstream
+ * not a separately constructed decoder. The JWKS endpoint and upstreams
  * are local ephemeral servers, so no live Keycloak or backend is required.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
@@ -38,6 +38,7 @@ class JwtValidationIntegrationTest {
     private static final String AUDIENCE = "ems-api";
     private static final RSAKey SIGNING_KEY = generateKey();
     private static final StubUpstream API_UPSTREAM = StubUpstream.start("api");
+    private static final StubUpstream FINANCE_UPSTREAM = StubUpstream.start("finance");
     private static final DisposableServer JWKS_SERVER = HttpServer.create()
             .host("127.0.0.1")
             .port(0)
@@ -56,12 +57,14 @@ class JwtValidationIntegrationTest {
         registry.add("KEYCLOAK_ISSUER_URI", () -> ISSUER);
         registry.add("KEYCLOAK_JWK_SET_URI", () -> "http://127.0.0.1:" + JWKS_SERVER.port() + "/jwks");
         registry.add("EMS_API_URL", API_UPSTREAM::baseUrl);
+        registry.add("FINANCE_URL", FINANCE_UPSTREAM::baseUrl);
     }
 
     @AfterAll
     static void stopLocalServers() {
         JWKS_SERVER.disposeNow();
         API_UPSTREAM.close();
+        FINANCE_UPSTREAM.close();
     }
 
     @Test
@@ -72,6 +75,16 @@ class JwtValidationIntegrationTest {
                 .exchange()
                 .expectStatus().isOk()
                 .expectHeader().valueEquals("X-Stub-Upstream", "api");
+    }
+
+    @Test
+    void acceptsValidBearerTokenForFinanceRoute() throws Exception {
+        webTestClient.get()
+                .uri("/finance/reports/summary")
+                .headers(headers -> headers.setBearerAuth(bearerToken(ISSUER, List.of(AUDIENCE), SIGNING_KEY)))
+                .exchange()
+                .expectStatus().isOk()
+                .expectHeader().valueEquals("X-Stub-Upstream", "finance");
     }
 
     @Test
