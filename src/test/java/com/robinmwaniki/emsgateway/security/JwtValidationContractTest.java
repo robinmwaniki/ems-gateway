@@ -73,7 +73,7 @@ class JwtValidationContractTest {
         RSAPrivateKey otherPrivateKey =
                 (RSAPrivateKey) generator.generateKeyPair().getPrivate();
 
-        assertThatThrownBy(() -> decoder.decode(token(ISSUER, List.of(AUDIENCE), otherPrivateKey)))
+        assertThatThrownBy(() -> decoder.decode(token(ISSUER, List.of(AUDIENCE), otherPrivateKey)).block())
                 .isInstanceOf(JwtException.class);
     }
 
@@ -86,7 +86,7 @@ class JwtValidationContractTest {
 
     @Test
     void rejectsTokenWithoutGatewayAudience() throws Exception {
-        assertThatThrownBy(() -> decoder.decode(token(ISSUER, List.of("another-api"), privateKey)))
+        assertThatThrownBy(() -> decoder.decode(token(ISSUER, List.of("another-api"), privateKey)).block())
                 .isInstanceOf(JwtException.class);
     }
 
