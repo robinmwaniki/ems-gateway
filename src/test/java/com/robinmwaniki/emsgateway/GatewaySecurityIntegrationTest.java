@@ -67,6 +67,18 @@ class GatewaySecurityIntegrationTest {
     }
 
     @Test
+    void corsPreflightForFinanceIsPermittedWithoutBearerToken() {
+        webTestClient.method(HttpMethod.OPTIONS)
+                .uri("/finance/reports/summary")
+                .header(HttpHeaders.ORIGIN, "http://localhost:5173")
+                .header(HttpHeaders.ACCESS_CONTROL_REQUEST_METHOD, "GET")
+                .exchange()
+                .expectStatus().isOk()
+                .expectHeader().valueEquals(HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN,
+                        "http://localhost:5173");
+    }
+
+    @Test
     void corsPreflightFromUnconfiguredOriginIsRejected() {
         webTestClient.method(HttpMethod.OPTIONS)
                 .uri("/api/employees")
