@@ -1,6 +1,7 @@
 server:
   port: ${GATEWAY_PORT:9000}
   shutdown: graceful
+  max-http-request-header-size: 16KB
   # Only enable framework forwarded-header handling behind a trusted ingress
   # that removes client-supplied Forwarded/X-Forwarded headers first.
   forward-headers-strategy: ${SERVER_FORWARD_HEADERS_STRATEGY:none}
