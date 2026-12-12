@@ -35,6 +35,12 @@
             <artifactId>spring-boot-starter-security-oauth2-resource-server</artifactId>
         </dependency>
 
+        <!-- JSON serialization for the gateway's standardized error responses. -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-jackson</artifactId>
+        </dependency>
+
         <!-- Health endpoints for containers and orchestrators. -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
