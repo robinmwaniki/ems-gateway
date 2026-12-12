@@ -80,7 +80,7 @@ class JwtValidationIntegrationTest {
 
         webTestClient.get()
                 .uri("/api/employees")
-                .headers(headers -> headers.setBearerAuth(token(ISSUER, List.of(AUDIENCE), untrustedKey)))
+                .headers(headers -> headers.setBearerAuth(bearerToken(ISSUER, List.of(AUDIENCE), untrustedKey)))
                 .exchange()
                 .expectStatus().isUnauthorized();
     }
@@ -89,7 +89,7 @@ class JwtValidationIntegrationTest {
     void rejectsTokenWithUnexpectedIssuer() throws Exception {
         webTestClient.get()
                 .uri("/api/employees")
-                .headers(headers -> headers.setBearerAuth(token(
+                .headers(headers -> headers.setBearerAuth(bearerToken(
                         "https://attacker.example.test/realms/ems", List.of(AUDIENCE), SIGNING_KEY)))
                 .exchange()
                 .expectStatus().isUnauthorized();
@@ -99,7 +99,7 @@ class JwtValidationIntegrationTest {
     void rejectsTokenWithoutTheGatewayAudience() throws Exception {
         webTestClient.get()
                 .uri("/api/employees")
-                .headers(headers -> headers.setBearerAuth(token(ISSUER, List.of("another-api"), SIGNING_KEY)))
+                .headers(headers -> headers.setBearerAuth(bearerToken(ISSUER, List.of("another-api"), SIGNING_KEY)))
                 .exchange()
                 .expectStatus().isUnauthorized();
     }
