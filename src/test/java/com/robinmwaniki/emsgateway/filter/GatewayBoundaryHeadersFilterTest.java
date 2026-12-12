@@ -24,11 +24,12 @@ class GatewayBoundaryHeadersFilterTest {
                         .build());
 
         filter.filter(exchange, forwarded -> {
-            assertThat(forwarded.getRequest().getHeaders()).doesNotContainKey("X-Forwarded-For");
-            assertThat(forwarded.getRequest().getHeaders()).doesNotContainKey("Forwarded");
-            assertThat(forwarded.getRequest().getHeaders()).doesNotContainKey("X-User-Id");
-            assertThat(forwarded.getRequest().getHeaders()).doesNotContainKey("X-User-Roles");
-            assertThat(forwarded.getRequest().getHeaders()).containsKey("Authorization");
+            var headers = forwarded.getRequest().getHeaders();
+            assertThat(headers.getFirst("X-Forwarded-For")).isNull();
+            assertThat(headers.getFirst("Forwarded")).isNull();
+            assertThat(headers.getFirst("X-User-Id")).isNull();
+            assertThat(headers.getFirst("X-User-Roles")).isNull();
+            assertThat(headers.getFirst("Authorization")).isEqualTo("Bearer safe-test-token");
             return Mono.empty();
         }).block();
     }
@@ -59,7 +60,7 @@ class GatewayBoundaryHeadersFilterTest {
         filter.filter(http, forwarded -> Mono.empty()).block();
         filter.filter(https, forwarded -> Mono.empty()).block();
 
-        assertThat(http.getResponse().getHeaders()).doesNotContainKey("Strict-Transport-Security");
+        assertThat(http.getResponse().getHeaders().getFirst("Strict-Transport-Security")).isNull();
         assertThat(https.getResponse().getHeaders().getFirst("Strict-Transport-Security"))
                 .contains("max-age=31536000");
     }
