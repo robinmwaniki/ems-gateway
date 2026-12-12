@@ -80,7 +80,7 @@ class JwtValidationContractTest {
     @Test
     void rejectsTokenFromUnexpectedIssuer() throws Exception {
         assertThatThrownBy(() -> decoder.decode(
-                token("https://attacker.example.test/realms/ems", List.of(AUDIENCE), privateKey)))
+                token("https://attacker.example.test/realms/ems", List.of(AUDIENCE), privateKey)).block())
                 .isInstanceOf(JwtException.class);
     }
 
