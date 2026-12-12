@@ -2,9 +2,8 @@ package com.robinmwaniki.emsgateway.error;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import io.sentry.Request;
+import io.sentry.protocol.Request;
 import io.sentry.SentryEvent;
-import io.sentry.SentryOptions;
 import io.sentry.protocol.User;
 import org.junit.jupiter.api.Test;
 
@@ -23,8 +22,7 @@ class GatewaySentryBeforeSendCallbackTest {
         event.setRequest(request);
         event.setUser(new User());
 
-        SentryEvent sanitized = callback.execute(event, new SentryOptions().getSerializer().serialize(new SentryEvent()) == null
-                ? null : new io.sentry.Hint());
+        SentryEvent sanitized = callback.execute(event, new io.sentry.Hint());
 
         assertThat(sanitized.getRequest()).isNull();
         assertThat(sanitized.getUser()).isNull();
