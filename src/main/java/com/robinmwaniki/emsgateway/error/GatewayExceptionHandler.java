@@ -4,6 +4,7 @@ import java.net.ConnectException;
 import java.net.UnknownHostException;
 import java.util.concurrent.TimeoutException;
 
+import io.netty.handler.timeout.ReadTimeoutException;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpStatus;
@@ -48,7 +49,7 @@ public class GatewayExceptionHandler implements WebExceptionHandler {
             return writer.write(exchange, HttpStatus.PAYLOAD_TOO_LARGE,
                     "REQUEST_TOO_LARGE", "The request body exceeds the allowed size.");
         }
-        if (cause instanceof TimeoutException) {
+        if (cause instanceof TimeoutException || cause instanceof ReadTimeoutException) {
             report(cause);
             return writer.write(exchange, HttpStatus.GATEWAY_TIMEOUT,
                     "UPSTREAM_TIMEOUT", "The upstream service did not respond in time.");
