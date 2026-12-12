@@ -40,6 +40,13 @@ spring:
                 exposed-headers: X-Request-Id
                 allow-credentials: false
                 max-age: 3600
+              '[/finance/**]':
+                allowed-origins: ${CORS_ALLOWED_ORIGINS}
+                allowed-methods: GET,POST,PUT,PATCH,DELETE,OPTIONS
+                allowed-headers: Authorization,Content-Type,X-Request-Id,traceparent,tracestate
+                exposed-headers: X-Request-Id
+                allow-credentials: false
+                max-age: 3600
           routes:
             - id: ems-api
               uri: ${EMS_API_URL}
