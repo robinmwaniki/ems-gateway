@@ -68,7 +68,7 @@ class JwtValidationIntegrationTest {
     void acceptsTokenSignedByTrustedKeyWithExpectedIssuerAndAudience() throws Exception {
         webTestClient.get()
                 .uri("/api/employees")
-                .headers(headers -> headers.setBearerAuth(token(ISSUER, List.of(AUDIENCE), SIGNING_KEY)))
+                .headers(headers -> headers.setBearerAuth(bearerToken(ISSUER, List.of(AUDIENCE), SIGNING_KEY)))
                 .exchange()
                 .expectStatus().isOk()
                 .expectHeader().valueEquals("X-Stub-Upstream", "api");
@@ -109,6 +109,14 @@ class JwtValidationIntegrationTest {
             return new RSAKeyGenerator(2048).keyID("gateway-integration-test-key").generate();
         } catch (Exception exception) {
             throw new IllegalStateException("Unable to generate test signing key", exception);
+        }
+    }
+
+    private static String bearerToken(String issuer, List<String> audience, RSAKey signingKey) {
+        try {
+            return token(issuer, audience, signingKey);
+        } catch (Exception exception) {
+            throw new IllegalStateException("Unable to create test bearer token", exception);
         }
     }
 
