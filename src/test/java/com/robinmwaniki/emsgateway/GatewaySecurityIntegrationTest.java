@@ -28,6 +28,14 @@ class GatewaySecurityIntegrationTest {
     }
 
     @Test
+    void financeRequestsRequireBearerAuthentication() {
+        webTestClient.get()
+                .uri("/finance/reports/summary")
+                .exchange()
+                .expectStatus().isUnauthorized();
+    }
+
+    @Test
     void malformedBearerTokenIsRejectedWithoutCallingAnUpstream() {
         webTestClient.get()
                 .uri("/api/employees")
