@@ -49,7 +49,7 @@ public class GatewayBoundaryHeadersFilter implements GlobalFilter, Ordered {
     }
 
     private void setIfMissing(HttpHeaders headers, String name, String value) {
-        if (!headers.containsKey(name)) {
+        if (headers.getFirst(name) == null) {
             headers.set(name, value);
         }
     }
