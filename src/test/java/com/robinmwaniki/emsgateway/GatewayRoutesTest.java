@@ -38,6 +38,29 @@ class GatewayRoutesTest {
     }
 
     @Test
+    void protectsApiAndFinanceRoutesWithIndependentCircuitBreakers() {
+        RouteDefinition api = routeDefinitions().stream()
+                .filter(route -> route.getId().equals("ems-api"))
+                .findFirst()
+                .orElseThrow();
+        RouteDefinition finance = routeDefinitions().stream()
+                .filter(route -> route.getId().equals("finance"))
+                .findFirst()
+                .orElseThrow();
+
+        assertThat(api.getFilters())
+                .anySatisfy(filter -> {
+                    assertThat(filter.getName()).isEqualTo("CircuitBreaker");
+                    assertThat(filter.getArgs().get("name")).isEqualTo("emsApiCircuitBreaker");
+                });
+        assertThat(finance.getFilters())
+                .anySatisfy(filter -> {
+                    assertThat(filter.getName()).isEqualTo("CircuitBreaker");
+                    assertThat(filter.getArgs().get("name")).isEqualTo("financeCircuitBreaker");
+                });
+    }
+
+    @Test
     void apiRouteMatchesOnlyApiPrefixAndPreservesItsPath() {
         RouteDefinition api = routeDefinitions().stream()
                 .filter(route -> route.getId().equals("ems-api"))

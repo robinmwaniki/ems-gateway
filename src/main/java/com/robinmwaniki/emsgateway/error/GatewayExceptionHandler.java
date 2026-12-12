@@ -5,6 +5,8 @@ import java.net.UnknownHostException;
 import java.util.Locale;
 import java.util.concurrent.TimeoutException;
 
+import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
+
 import io.netty.handler.timeout.ReadTimeoutException;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
@@ -46,6 +48,10 @@ public class GatewayExceptionHandler implements WebExceptionHandler {
             return Mono.error(failure);
         }
 
+        if (cause instanceof CallNotPermittedException) {
+            return writer.write(exchange, HttpStatus.SERVICE_UNAVAILABLE,
+                    "UPSTREAM_UNAVAILABLE", "A required upstream service is temporarily unavailable.");
+        }
         if (cause instanceof PayloadTooLargeException) {
             return writer.write(exchange, HttpStatus.PAYLOAD_TOO_LARGE,
                     "REQUEST_TOO_LARGE", "The request body exceeds the allowed size.");
