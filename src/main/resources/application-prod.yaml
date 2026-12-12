@@ -4,6 +4,10 @@ server:
   max-http-request-header-size: 16KB
   forward-headers-strategy: ${SERVER_FORWARD_HEADERS_STRATEGY:none}
 
+gateway:
+  request:
+    max-body-size: ${GATEWAY_MAX_REQUEST_BODY_SIZE:10MB}
+
 spring:
   security:
     oauth2:
@@ -61,7 +65,7 @@ spring:
               order: 1000
               predicates:
                 - Path=/**
-
+ 
 management:
   endpoints:
     enabled-by-default: false
