@@ -93,7 +93,7 @@ class GatewayExceptionHandlerTest {
         assertThat(exchange.getResponse().getStatusCode())
                 .isEqualTo(HttpStatus.PAYLOAD_TOO_LARGE);
         assertThat(exchange.getResponse().getBodyAsString().block())
-                .contains("\\"errorCode\\":\\"REQUEST_TOO_LARGE\\"")
+                .contains("\"errorCode\":\"REQUEST_TOO_LARGE\"")
                 .contains("exceeds the allowed size");
     }
 
