@@ -11,8 +11,6 @@ import org.springframework.mock.http.server.reactive.MockServerHttpRequest;
 import org.springframework.mock.web.server.MockServerWebExchange;
 import org.springframework.security.authentication.TestingAuthenticationToken;
 
-import reactor.core.publisher.Mono;
-
 class RateLimitKeyResolverTest {
 
     private final RateLimitKeyResolver resolver = new RateLimitKeyResolver();
@@ -24,7 +22,7 @@ class RateLimitKeyResolverTest {
         var exchange = MockServerWebExchange.builder(
                 MockServerHttpRequest.get("/api/employees")
                         .remoteAddress(new InetSocketAddress("192.0.2.10", 12345)))
-                .principal(Mono.just(authentication))
+                .principal(authentication)
                 .build();
 
         assertThat(resolver.resolve(exchange).block()).isEqualTo("user:employee-123");
