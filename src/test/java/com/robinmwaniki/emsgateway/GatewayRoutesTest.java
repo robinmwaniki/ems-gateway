@@ -8,6 +8,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.cloud.gateway.route.Route;
+import org.springframework.cloud.gateway.route.RouteDefinition;
+import org.springframework.cloud.gateway.route.RouteDefinitionLocator;
 import org.springframework.cloud.gateway.route.RouteLocator;
 
 /**
@@ -21,6 +23,9 @@ class GatewayRoutesTest {
     @Autowired
     private RouteLocator routeLocator;
 
+    @Autowired
+    private RouteDefinitionLocator routeDefinitionLocator;
+
     private List<Route> routes() {
         return routeLocator.getRoutes().collectList().block();
     }
@@ -30,6 +35,39 @@ class GatewayRoutesTest {
         List<String> ids = routes().stream().map(Route::getId).toList();
 
         assertThat(ids).containsExactlyInAnyOrder("ems-api", "finance", "frontend");
+    }
+
+    @Test
+    void apiRouteMatchesOnlyApiPrefixAndPreservesItsPath() {
+        RouteDefinition api = routeDefinitions().stream()
+                .filter(route -> route.getId().equals("ems-api"))
+                .findFirst()
+                .orElseThrow();
+
+        assertThat(api.getPredicates())
+                .anySatisfy(predicate -> assertThat(predicate.getArgs().values())
+                        .contains("/api/**"));
+        assertThat(api.getFilters()).noneMatch(filter -> filter.getName().equals("StripPrefix"));
+    }
+
+    @Test
+    void financeRouteStripsExactlyOnePrefixSegment() {
+        RouteDefinition finance = routeDefinitions().stream()
+                .filter(route -> route.getId().equals("finance"))
+                .findFirst()
+                .orElseThrow();
+
+        assertThat(finance.getPredicates())
+                .anySatisfy(predicate -> assertThat(predicate.getArgs().values())
+                        .contains("/finance/**"));
+        assertThat(finance.getFilters())
+                .filteredOn(filter -> filter.getName().equals("StripPrefix"))
+                .singleElement()
+                .satisfies(filter -> assertThat(filter.getArgs().get("_genkey_0")).isEqualTo("1"));
+    }
+
+    private List<RouteDefinition> routeDefinitions() {
+        return routeDefinitionLocator.getRouteDefinitions().collectList().block();
     }
 
     @Test
