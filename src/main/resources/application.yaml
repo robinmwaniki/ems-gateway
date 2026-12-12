@@ -3,6 +3,10 @@ server:
   shutdown: graceful
   max-http-request-header-size: 16KB
 
+gateway:
+  request:
+    max-body-size: ${GATEWAY_MAX_REQUEST_BODY_SIZE:10MB}
+
 spring:
   application:
     name: ems-gateway
