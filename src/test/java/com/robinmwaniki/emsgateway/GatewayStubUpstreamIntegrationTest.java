@@ -65,7 +65,8 @@ class GatewayStubUpstreamIntegrationTest {
 
     @Test
     void financeRouteStripsOnlyItsGatewayPrefixAndPreservesTheQuery() {
-        webTestClient.get()
+        webTestClient.mutateWith(mockJwt())
+                .get()
                 .uri("/finance/reports/summary?period=month")
                 .exchange()
                 .expectStatus().isOk()
