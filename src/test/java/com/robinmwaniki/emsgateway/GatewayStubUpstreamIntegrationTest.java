@@ -1,13 +1,15 @@
 package com.robinmwaniki.emsgateway;
 
 import static org.springframework.security.test.web.reactive.server.SecurityMockServerConfigurers.mockJwt;
+import static org.springframework.security.test.web.reactive.server.SecurityMockServerConfigurers.springSecurity;
 
 import com.robinmwaniki.emsgateway.support.StubUpstream;
 import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.webtestclient.autoconfigure.AutoConfigureWebTestClient;
+import org.springframework.context.ApplicationContext;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.reactive.server.WebTestClient;
@@ -17,15 +19,24 @@ import org.springframework.test.web.reactive.server.WebTestClient;
  * Redis is supplied by the existing CI service because route rate limiting is
  * part of the production request path.
  */
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
-@AutoConfigureWebTestClient
+@SpringBootTest
 class GatewayStubUpstreamIntegrationTest {
 
     private static final StubUpstream API_UPSTREAM = StubUpstream.start("api");
     private static final StubUpstream FINANCE_UPSTREAM = StubUpstream.start("finance");
 
     @Autowired
+    private ApplicationContext context;
+
     private WebTestClient webTestClient;
+
+    @BeforeEach
+    void setUp() {
+        webTestClient = WebTestClient.bindToApplicationContext(context)
+                .apply(springSecurity())
+                .configureClient()
+                .build();
+    }
 
     @DynamicPropertySource
     static void upstreamProperties(DynamicPropertyRegistry registry) {
