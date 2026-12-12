@@ -10,7 +10,7 @@ import org.springframework.test.web.reactive.server.WebTestClient;
 /** Verifies the externally visible gateway error contract. */
 @SpringBootTest(
         webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-        properties = "EMS_API_URL=http://localhost:1")
+        properties = {"EMS_API_URL=http://localhost:1", "gateway.request.max-body-size=8B"})
 @AutoConfigureWebTestClient
 class GatewayErrorHandlingIntegrationTest {
 
@@ -32,6 +32,21 @@ class GatewayErrorHandlingIntegrationTest {
                 .jsonPath("$.message").isEqualTo("Authentication is required.")
                 .jsonPath("$.path").isEqualTo("/api/employees")
                 .jsonPath("$.requestId").isEqualTo("request-12345");
+    }
+
+    @Test
+    void oversizedRequestBodyReturnsStandardPayloadTooLargeResponse() {
+        webTestClient.post()
+                .uri("/api/employees")
+                .contentType(MediaType.TEXT_PLAIN)
+                .bodyValue("123456789")
+                .exchange()
+                .expectStatus().isEqualTo(413)
+                .expectHeader().contentTypeCompatibleWith(MediaType.APPLICATION_JSON)
+                .expectBody()
+                .jsonPath("$.status").isEqualTo(413)
+                .jsonPath("$.errorCode").isEqualTo("REQUEST_TOO_LARGE")
+                .jsonPath("$.message").isEqualTo("The request body exceeds the maximum allowed size.");
     }
 
     @Test
