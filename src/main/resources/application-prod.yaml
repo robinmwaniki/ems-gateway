@@ -1,3 +1,12 @@
+sentry:
+  dsn: ${SENTRY_DSN:}
+  environment: ${SENTRY_ENVIRONMENT:local}
+  release: ${SENTRY_RELEASE:}
+  send-default-pii: false
+  max-request-body-size: none
+  attach-stacktrace: false
+  traces-sample-rate: ${SENTRY_TRACES_SAMPLE_RATE:0.0}
+
 gateway:
   request-limits:
     api-max-bytes: ${EMS_API_MAX_REQUEST_BODY_BYTES:10485760}

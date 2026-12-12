@@ -24,9 +24,13 @@ import reactor.core.publisher.Mono;
 public class GatewayExceptionHandler implements WebExceptionHandler {
 
     private final GatewayErrorResponseWriter writer;
+    private final GatewayExceptionReporter reporter;
 
-    public GatewayExceptionHandler(GatewayErrorResponseWriter writer) {
+    public GatewayExceptionHandler(
+            GatewayErrorResponseWriter writer,
+            GatewayExceptionReporter reporter) {
         this.writer = writer;
+        this.reporter = reporter;
     }
 
     @Override
@@ -45,10 +49,12 @@ public class GatewayExceptionHandler implements WebExceptionHandler {
                     "REQUEST_TOO_LARGE", "The request body exceeds the allowed size.");
         }
         if (cause instanceof TimeoutException) {
+            report(cause);
             return writer.write(exchange, HttpStatus.GATEWAY_TIMEOUT,
                     "UPSTREAM_TIMEOUT", "The upstream service did not respond in time.");
         }
         if (cause instanceof ConnectException || cause instanceof UnknownHostException) {
+            report(cause);
             return writer.write(exchange, HttpStatus.SERVICE_UNAVAILABLE,
                     "UPSTREAM_UNAVAILABLE", "A required upstream service is unavailable.");
         }
@@ -61,13 +67,19 @@ public class GatewayExceptionHandler implements WebExceptionHandler {
             if (status == HttpStatus.BAD_GATEWAY
                     || status == HttpStatus.SERVICE_UNAVAILABLE
                     || status == HttpStatus.GATEWAY_TIMEOUT) {
+                report(cause);
                 return writer.write(exchange, responseStatus.getStatusCode(),
                         "UPSTREAM_FAILURE", safeUpstreamMessage(status));
             }
         }
 
+        report(cause);
         return writer.write(exchange, HttpStatus.INTERNAL_SERVER_ERROR,
                 "GATEWAY_ERROR", "An unexpected gateway error occurred.");
+    }
+
+    private void report(Throwable failure) {
+        reporter.capture(failure);
     }
 
     private String safeUpstreamMessage(HttpStatus status) {

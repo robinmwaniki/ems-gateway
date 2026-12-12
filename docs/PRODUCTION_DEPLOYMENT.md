@@ -30,6 +30,10 @@ Set these values in the hosting provider's environment/secret manager:
 | `EMS_API_MAX_REQUEST_BODY_BYTES` | no | Maximum streamed request body size for `/api/**`; defaults to 10 MiB. |
 | `FINANCE_MAX_REQUEST_BODY_BYTES` | no | Maximum streamed request body size for `/finance/**`; defaults to 10 MiB. |
 | `SERVER_FORWARD_HEADERS_STRATEGY` | no | Defaults to `none`. Set to `framework` only behind a trusted ingress that overwrites client-supplied forwarded headers. |
+| `SENTRY_DSN` | no | Optional Sentry project DSN. Leave unset or empty to disable event delivery. |
+| `SENTRY_ENVIRONMENT` | no | Sentry environment label; defaults to `local`. |
+| `SENTRY_RELEASE` | no | Optional release identifier for grouping events by deployment. |
+| `SENTRY_TRACES_SAMPLE_RATE` | no | Sentry trace sampling rate; defaults to `0.0` (error monitoring only). |
 
 The gateway does not connect to PostgreSQL. Redis is required for distributed route rate limiting; provide a dedicated Redis instance reachable from every gateway replica. The gateway currently exports traces to an OTLP collector when configured. Logs are written to standard output; the platform should collect them.
 
@@ -150,3 +154,14 @@ docker compose --profile monitoring up --build
 Prometheus is available at `http://localhost:9090`; Grafana is at `http://localhost:3000`. Grafana provisions the Prometheus datasource and the EMS Gateway dashboard from `monitoring/grafana`. The Prometheus scrape config reads its bearer token from a mounted secret file. Rotate the token when it expires. For production, configure Prometheus with a dedicated short-lived service-account token and a platform secret mount; do not expose Prometheus or Grafana publicly without network controls and authentication.
 
 Dashboard queries use the standard Micrometer HTTP server and Spring Cloud Gateway request metrics. Verify metric names against `/actuator/prometheus` when upgrading Spring Boot or Spring Cloud because instrumentation names can change between framework releases.
+
+
+## Optional Sentry exception monitoring
+
+Sentry is disabled when `SENTRY_DSN` is unset or empty; the gateway starts and serves requests normally without a Sentry project. When configured, the gateway reports selected server-side failures (upstream connection failures, timeouts, upstream 5xx responses and unexpected gateway exceptions). Expected client errors, authentication failures and oversized-request 413 responses are not reported as exceptions.
+
+Configure `SENTRY_DSN` in the hosting provider's secret manager. Set `SENTRY_ENVIRONMENT` to the deployment environment (for example, `production`) and optionally set `SENTRY_RELEASE` to the deployed commit or release identifier. Error-only monitoring is the default; tracing sampling remains `0.0` unless deliberately enabled.
+
+Privacy controls are enabled by default: `send-default-pii=false`, request-body capture is disabled, and a before-send callback removes the complete HTTP request and user context from every event. The gateway does not add bearer tokens, cookies, passwords, query strings, request bodies or employee identity to Sentry events. Do not enable request-data capture or add sensitive values to exception messages.
+
+To verify a configured project, temporarily point a local gateway at an unavailable test upstream and make an authenticated request to that route. Confirm that one upstream availability event appears in the selected Sentry project, with the deployment environment and stack trace but without request/user context. Remove the test failure and DSN after verification. Never use a real employee request or production credentials for this test.
