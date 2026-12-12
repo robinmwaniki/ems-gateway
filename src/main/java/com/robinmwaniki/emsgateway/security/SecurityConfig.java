@@ -1,8 +1,10 @@
 package com.robinmwaniki.emsgateway.security;
 
+import com.robinmwaniki.emsgateway.error.GatewayErrorResponseWriter;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.config.annotation.web.reactive.EnableWebFluxSecurity;
 import org.springframework.security.config.web.server.ServerHttpSecurity;
 import org.springframework.security.oauth2.server.resource.authentication.ReactiveJwtAuthenticationConverter;
@@ -29,16 +31,26 @@ public class SecurityConfig {
      * Defines which requests are public and which need a token.
      *
      * @param http the security builder provided by Spring
+     * @param errors shared safe JSON error response writer
      * @return the security filter chain
      */
     @Bean
-    SecurityWebFilterChain securityWebFilterChain(ServerHttpSecurity http) {
+    SecurityWebFilterChain securityWebFilterChain(
+            ServerHttpSecurity http,
+            GatewayErrorResponseWriter errors) {
         http
                 // The API is stateless and uses bearer tokens, not cookies, so
                 // there is no session for a CSRF attack to ride on.
                 .csrf(ServerHttpSecurity.CsrfSpec::disable)
                 .httpBasic(ServerHttpSecurity.HttpBasicSpec::disable)
                 .formLogin(ServerHttpSecurity.FormLoginSpec::disable)
+                .exceptionHandling(exceptionHandling -> exceptionHandling
+                        .authenticationEntryPoint((exchange, exception) ->
+                                errors.write(exchange, HttpStatus.UNAUTHORIZED,
+                                        "UNAUTHENTICATED", "Authentication is required."))
+                        .accessDeniedHandler((exchange, exception) ->
+                                errors.write(exchange, HttpStatus.FORBIDDEN,
+                                        "FORBIDDEN", "You are not allowed to access this resource.")))
                 .authorizeExchange(exchanges -> exchanges
                         // Browsers send this without a token before cross-origin calls.
                         .pathMatchers(HttpMethod.OPTIONS, "/**").permitAll()
@@ -46,6 +58,14 @@ public class SecurityConfig {
                         .pathMatchers("/api/**").authenticated()
                         .anyExchange().permitAll())
                 .oauth2ResourceServer(oauth2 -> oauth2
+                        // Invalid bearer tokens are rejected inside the resource-server
+                        // filter, so configure its entry point as well as the chain-level one.
+                        .authenticationEntryPoint((exchange, exception) ->
+                                errors.write(exchange, HttpStatus.UNAUTHORIZED,
+                                        "UNAUTHENTICATED", "Authentication is required."))
+                        .accessDeniedHandler((exchange, exception) ->
+                                errors.write(exchange, HttpStatus.FORBIDDEN,
+                                        "FORBIDDEN", "You are not allowed to access this resource."))
                         .jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter())));
 
         return http.build();

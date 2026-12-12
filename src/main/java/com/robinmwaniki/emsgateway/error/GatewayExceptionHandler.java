@@ -1,0 +1,86 @@
+package com.robinmwaniki.emsgateway.error;
+
+import java.net.ConnectException;
+import java.net.UnknownHostException;
+import java.util.concurrent.TimeoutException;
+
+import org.springframework.core.Ordered;
+import org.springframework.core.annotation.Order;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Component;
+import org.springframework.web.server.ResponseStatusException;
+import org.springframework.web.server.ServerWebExchange;
+import org.springframework.web.server.WebExceptionHandler;
+
+import reactor.core.Exceptions;
+import reactor.core.publisher.Mono;
+
+/**
+ * Converts uncaught reactive gateway failures into the public error contract.
+ * Authentication and authorization failures are handled by the security chain.
+ */
+@Component
+@Order(Ordered.HIGHEST_PRECEDENCE)
+public class GatewayExceptionHandler implements WebExceptionHandler {
+
+    private final GatewayErrorResponseWriter writer;
+
+    public GatewayExceptionHandler(GatewayErrorResponseWriter writer) {
+        this.writer = writer;
+    }
+
+    @Override
+    public Mono<Void> handle(ServerWebExchange exchange, Throwable failure) {
+        Throwable cause = Exceptions.unwrap(failure);
+        while (cause.getCause() != null && cause.getCause() != cause) {
+            cause = cause.getCause();
+        }
+
+        if (exchange.getResponse().isCommitted()) {
+            return Mono.error(failure);
+        }
+
+        if (cause instanceof TimeoutException) {
+            return writer.write(exchange, HttpStatus.GATEWAY_TIMEOUT,
+                    "UPSTREAM_TIMEOUT", "The upstream service did not respond in time.");
+        }
+        if (cause instanceof ConnectException || cause instanceof UnknownHostException) {
+            return writer.write(exchange, HttpStatus.SERVICE_UNAVAILABLE,
+                    "UPSTREAM_UNAVAILABLE", "A required upstream service is unavailable.");
+        }
+        if (cause instanceof ResponseStatusException responseStatus) {
+            HttpStatus status = HttpStatus.resolve(responseStatus.getStatusCode().value());
+            if (status != null && status.is4xxClientError()) {
+                return writer.write(exchange, responseStatus.getStatusCode(),
+                        "REQUEST_REJECTED", safeClientMessage(status));
+            }
+            if (status == HttpStatus.BAD_GATEWAY
+                    || status == HttpStatus.SERVICE_UNAVAILABLE
+                    || status == HttpStatus.GATEWAY_TIMEOUT) {
+                return writer.write(exchange, responseStatus.getStatusCode(),
+                        "UPSTREAM_FAILURE", safeUpstreamMessage(status));
+            }
+        }
+
+        return writer.write(exchange, HttpStatus.INTERNAL_SERVER_ERROR,
+                "GATEWAY_ERROR", "An unexpected gateway error occurred.");
+    }
+
+    private String safeUpstreamMessage(HttpStatus status) {
+        return switch (status) {
+            case BAD_GATEWAY -> "The upstream service returned an invalid response.";
+            case SERVICE_UNAVAILABLE -> "A required upstream service is unavailable.";
+            case GATEWAY_TIMEOUT -> "The upstream service did not respond in time.";
+            default -> "The upstream service failed.";
+        };
+    }
+
+    private String safeClientMessage(HttpStatus status) {
+        return switch (status) {
+            case NOT_FOUND -> "The requested resource was not found.";
+            case METHOD_NOT_ALLOWED -> "The requested method is not supported.";
+            case BAD_REQUEST -> "The request could not be processed.";
+            default -> "The request was rejected.";
+        };
+    }
+}
