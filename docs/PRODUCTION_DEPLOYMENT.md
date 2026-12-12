@@ -17,7 +17,16 @@ Set these values in the hosting provider's environment/secret manager:
 | `FRONTEND_URL` | yes | Reachable HTTPS origin for the React frontend. |
 | `KEYCLOAK_ISSUER_URI` | yes | Exact HTTPS issuer URI that appears in issued access tokens. |
 | `KEYCLOAK_JWK_SET_URI` | yes | HTTPS JWK-set endpoint reachable from the gateway network. |
-| `CORS_ALLOWED_ORIGINS` | yes | Comma-separated exact browser origins; no wildcard. |\n| `SPRING_DATA_REDIS_HOST` / `SPRING_DATA_REDIS_PORT` | yes | Reachable Redis endpoint (default port `6379`). |\n| `SPRING_DATA_REDIS_PASSWORD` | when required | Redis authentication secret; inject from the provider secret manager. |\n| `SPRING_DATA_REDIS_SSL_ENABLED` | recommended | Set to `true` when connecting to managed Redis over TLS. |\n| `GATEWAY_API_RATE_LIMIT_REPLENISH_RATE` | no | API tokens replenished per second; defaults to `10`. |\n| `GATEWAY_API_RATE_LIMIT_BURST_CAPACITY` | no | API burst capacity; defaults to `20`. |\n| `GATEWAY_FINANCE_RATE_LIMIT_REPLENISH_RATE` | no | Finance tokens replenished per second; defaults to `20`. |\n| `GATEWAY_FINANCE_RATE_LIMIT_BURST_CAPACITY` | no | Finance burst capacity; defaults to `40`. |\n| `EMS_API_MAX_CONCURRENT_REQUESTS` | no | Maximum active API upstream requests per gateway instance; defaults to `50`. |\n| `FINANCE_MAX_CONCURRENT_REQUESTS` | no | Maximum active Finance upstream requests per gateway instance; defaults to `25`. |
+| `CORS_ALLOWED_ORIGINS` | yes | Comma-separated exact browser origins; no wildcard. |
+| `SPRING_DATA_REDIS_HOST` / `SPRING_DATA_REDIS_PORT` | yes | Reachable Redis endpoint (default port `6379`). |
+| `SPRING_DATA_REDIS_PASSWORD` | when required | Redis authentication secret; inject from the provider secret manager. |
+| `SPRING_DATA_REDIS_SSL_ENABLED` | recommended | Set to `true` when connecting to managed Redis over TLS. |
+| `GATEWAY_API_RATE_LIMIT_REPLENISH_RATE` | no | API tokens replenished per second; defaults to `10`. |
+| `GATEWAY_API_RATE_LIMIT_BURST_CAPACITY` | no | API burst capacity; defaults to `20`. |
+| `GATEWAY_FINANCE_RATE_LIMIT_REPLENISH_RATE` | no | Finance tokens replenished per second; defaults to `20`. |
+| `GATEWAY_FINANCE_RATE_LIMIT_BURST_CAPACITY` | no | Finance burst capacity; defaults to `40`. |
+| `EMS_API_MAX_CONCURRENT_REQUESTS` | no | Maximum active API upstream requests per gateway instance; defaults to `50`. |
+| `FINANCE_MAX_CONCURRENT_REQUESTS` | no | Maximum active Finance upstream requests per gateway instance; defaults to `25`. |
 | `EMS_API_MAX_REQUEST_BODY_BYTES` | no | Maximum streamed request body size for `/api/**`; defaults to 10 MiB. |
 | `FINANCE_MAX_REQUEST_BODY_BYTES` | no | Maximum streamed request body size for `/finance/**`; defaults to 10 MiB. |
 | `SERVER_FORWARD_HEADERS_STRATEGY` | no | Defaults to `none`. Set to `framework` only behind a trusted ingress that overwrites client-supplied forwarded headers. |
