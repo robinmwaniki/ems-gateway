@@ -1,7 +1,6 @@
 server:
   port: ${GATEWAY_PORT:9000}
   shutdown: graceful
-  # Bound request headers to reduce exposure to oversized-header abuse.
   max-http-request-header-size: 16KB
 
 spring:
@@ -13,10 +12,7 @@ spring:
     oauth2:
       resourceserver:
         jwt:
-          # Tokens must be issued by this realm and be meant for the EMS API.
           issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8180/realms/ems}
-          # Because the key set URL is given explicitly, the gateway does not
-          # contact Keycloak at startup. Keys are fetched on the first request.
           jwk-set-uri: ${KEYCLOAK_JWK_SET_URI:http://localhost:8180/realms/ems/protocol/openid-connect/certs}
           audiences: ems-api
   cloud:
@@ -24,7 +20,6 @@ spring:
       server:
         webflux:
           default-filters:
-            # Backends may also send CORS headers. Keep only the first copy of each.
             - DedupeResponseHeader=Access-Control-Allow-Credentials Access-Control-Allow-Origin
           httpclient:
             connect-timeout: 3000
@@ -35,7 +30,7 @@ spring:
               '[/api/**]':
                 allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173}
                 allowed-methods: GET,POST,PUT,PATCH,DELETE,OPTIONS
-                allowed-headers: Authorization,Content-Type,X-Request-Id
+                allowed-headers: Authorization,Content-Type,X-Request-Id,traceparent,tracestate
                 exposed-headers: X-Request-Id
                 allow-credentials: false
                 max-age: 3600
@@ -60,11 +55,27 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,info
+        include: health,info,prometheus
   endpoint:
     health:
       probes:
         enabled: true
+    prometheus:
+      access: read-only
+  metrics:
+    tags:
+      application: ${spring.application.name}
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
+      percentiles:
+        http.server.requests: 0.5,0.9,0.95,0.99
+  tracing:
+    sampling:
+      probability: ${OTEL_TRACES_SAMPLER_PROBABILITY:0.1}
+  otlp:
+    tracing:
+      endpoint: ${OTEL_EXPORTER_OTLP_TRACES_ENDPOINT:http://localhost:4318/v1/traces}
 
 logging:
   level:
