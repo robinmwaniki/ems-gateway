@@ -88,6 +88,36 @@ class JwtValidationIntegrationTest {
     }
 
     @Test
+    void rejectsFinanceTokenSignedByAnUntrustedKey() throws Exception {
+        RSAKey untrustedKey = new RSAKeyGenerator(2048).keyID(SIGNING_KEY.getKeyID()).generate();
+
+        webTestClient.get()
+                .uri("/finance/reports/summary")
+                .headers(headers -> headers.setBearerAuth(bearerToken(ISSUER, List.of(AUDIENCE), untrustedKey)))
+                .exchange()
+                .expectStatus().isUnauthorized();
+    }
+
+    @Test
+    void rejectsFinanceTokenWithUnexpectedIssuer() throws Exception {
+        webTestClient.get()
+                .uri("/finance/reports/summary")
+                .headers(headers -> headers.setBearerAuth(bearerToken(
+                        "https://attacker.example.test/realms/ems", List.of(AUDIENCE), SIGNING_KEY)))
+                .exchange()
+                .expectStatus().isUnauthorized();
+    }
+
+    @Test
+    void rejectsFinanceTokenWithoutTheGatewayAudience() throws Exception {
+        webTestClient.get()
+                .uri("/finance/reports/summary")
+                .headers(headers -> headers.setBearerAuth(bearerToken(ISSUER, List.of("another-api"), SIGNING_KEY)))
+                .exchange()
+                .expectStatus().isUnauthorized();
+    }
+
+    @Test
     void rejectsTokenSignedByAnUntrustedKey() throws Exception {
         RSAKey untrustedKey = new RSAKeyGenerator(2048).keyID(SIGNING_KEY.getKeyID()).generate();
 
