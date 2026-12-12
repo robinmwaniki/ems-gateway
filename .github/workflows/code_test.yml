@@ -57,6 +57,9 @@ jobs:
       - uses: actions/checkout@v7
 
       - name: Validate local Compose configuration
+        env:
+          # Compose requires this value even when the optional monitoring profile is inactive.
+          GRAFANA_ADMIN_PASSWORD: ci-validation-only
         run: docker compose config --quiet
 
       - name: Build production container

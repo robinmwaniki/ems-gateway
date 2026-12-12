@@ -109,3 +109,31 @@ docker build --tag ems-gateway:ci .
 ```
 
 Deploy the gateway and backend independently. Keep the `ems-api` audience contract and route paths compatible across releases. Promote the gateway only after the image build, tests, health probe and authenticated backend smoke test pass.
+
+
+## Metrics and distributed tracing
+
+The gateway registers Micrometer HTTP server and Spring Cloud Gateway route metrics. Prometheus scraping is exposed at `/actuator/prometheus` as a read-only endpoint and requires a valid Keycloak bearer token with the configured `ems-api` audience. Health probes remain public; other management endpoints are not exposed in production. Do not put bearer tokens in Prometheus configuration committed to Git.
+
+Configure tracing with:
+- `OTEL_TRACES_SAMPLER_PROBABILITY`: sampling probability from `0.0` to `1.0` (default `0.1`).
+- `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT`: OTLP/HTTP traces endpoint (default local collector at `http://localhost:4318/v1/traces`).
+
+Trace context uses Micrometer Tracing/OpenTelemetry and propagates W3C `traceparent` and `tracestate` headers. Keep sampling conservative in production and ensure the collector is reachable from the gateway. The gateway does not record authorization headers or request bodies as tracing attributes.
+
+### Optional local Prometheus and Grafana
+
+The monitoring services are opt-in and do not affect normal gateway startup. Create a local token file containing a short-lived Keycloak access token accepted by the gateway (audience `ems-api`), then start the profile:
+
+```bash
+mkdir -p .secrets
+# Store a short-lived test access token in .secrets/prometheus-token.
+# Do not commit this file.
+chmod 600 .secrets/prometheus-token
+export GRAFANA_ADMIN_PASSWORD='use-a-local-strong-password'
+docker compose --profile monitoring up --build
+```
+
+Prometheus is available at `http://localhost:9090`; Grafana is at `http://localhost:3000`. Grafana provisions the Prometheus datasource and the EMS Gateway dashboard from `monitoring/grafana`. The Prometheus scrape config reads its bearer token from a mounted secret file. Rotate the token when it expires. For production, configure Prometheus with a dedicated short-lived service-account token and a platform secret mount; do not expose Prometheus or Grafana publicly without network controls and authentication.
+
+Dashboard queries use the standard Micrometer HTTP server and Spring Cloud Gateway request metrics. Verify metric names against `/actuator/prometheus` when upgrading Spring Boot or Spring Cloud because instrumentation names can change between framework releases.

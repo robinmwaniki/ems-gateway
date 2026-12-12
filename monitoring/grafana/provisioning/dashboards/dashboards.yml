@@ -1,0 +1,10 @@
+apiVersion: 1
+providers:
+  - name: EMS Gateway
+    orgId: 1
+    folder: EMS
+    type: file
+    disableDeletion: false
+    editable: true
+    options:
+      path: /var/lib/grafana/dashboards

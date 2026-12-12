@@ -49,6 +49,20 @@ class SecurityTest {
     }
 
     @Test
+    void protectsPrometheusMetricsWithBearerAuthentication() {
+        client.get().uri("/actuator/prometheus")
+                .exchange()
+                .expectStatus().isUnauthorized();
+
+        client.mutateWith(mockJwt())
+                .get().uri("/actuator/prometheus")
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody(String.class)
+                .value(body -> assertThat(body).contains("http_server_requests"));
+    }
+
+    @Test
     void letsAuthenticatedApiRequestsPastSecurity() {
         client.mutateWith(mockJwt())
                 .get().uri("/api/employees")
