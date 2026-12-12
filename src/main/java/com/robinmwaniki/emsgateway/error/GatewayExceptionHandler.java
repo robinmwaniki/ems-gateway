@@ -2,8 +2,10 @@ package com.robinmwaniki.emsgateway.error;
 
 import java.net.ConnectException;
 import java.net.UnknownHostException;
+import java.util.Locale;
 import java.util.concurrent.TimeoutException;
 
+import io.netty.handler.timeout.ReadTimeoutException;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpStatus;
@@ -48,7 +50,7 @@ public class GatewayExceptionHandler implements WebExceptionHandler {
             return writer.write(exchange, HttpStatus.PAYLOAD_TOO_LARGE,
                     "REQUEST_TOO_LARGE", "The request body exceeds the allowed size.");
         }
-        if (cause instanceof TimeoutException) {
+        if (hasTimeoutCause(failure)) {
             report(cause);
             return writer.write(exchange, HttpStatus.GATEWAY_TIMEOUT,
                     "UPSTREAM_TIMEOUT", "The upstream service did not respond in time.");
@@ -76,6 +78,18 @@ public class GatewayExceptionHandler implements WebExceptionHandler {
         report(cause);
         return writer.write(exchange, HttpStatus.INTERNAL_SERVER_ERROR,
                 "GATEWAY_ERROR", "An unexpected gateway error occurred.");
+    }
+
+    private boolean hasTimeoutCause(Throwable failure) {
+        Throwable current = Exceptions.unwrap(failure);
+        while (current != null) {
+            if (current instanceof TimeoutException || current instanceof ReadTimeoutException
+                    || current.getClass().getSimpleName().toLowerCase(Locale.ROOT).contains("timeout")) {
+                return true;
+            }
+            current = current.getCause();
+        }
+        return false;
     }
 
     private void report(Throwable failure) {

@@ -8,6 +8,8 @@ import static org.mockito.Mockito.verify;
 import java.net.ConnectException;
 import java.util.concurrent.TimeoutException;
 
+import io.netty.handler.timeout.ReadTimeoutException;
+
 import tools.jackson.databind.json.JsonMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -55,6 +57,19 @@ class GatewayExceptionHandlerTest {
                 .contains("\"errorCode\":\"UPSTREAM_TIMEOUT\"")
                 .contains("\"path\":\"/api/employees\"")
                 .doesNotContain("private timeout detail");
+        verify(reporter).capture(failure);
+    }
+
+    @Test
+    void mapsNettyReadTimeoutsToGatewayTimeout() {
+        MockServerWebExchange exchange = exchange();
+        ReadTimeoutException failure = ReadTimeoutException.INSTANCE;
+
+        handler.handle(exchange, failure).block();
+
+        assertThat(exchange.getResponse().getStatusCode()).isEqualTo(HttpStatus.GATEWAY_TIMEOUT);
+        assertThat(exchange.getResponse().getBodyAsString().block())
+                .contains("UPSTREAM_TIMEOUT");
         verify(reporter).capture(failure);
     }
 
