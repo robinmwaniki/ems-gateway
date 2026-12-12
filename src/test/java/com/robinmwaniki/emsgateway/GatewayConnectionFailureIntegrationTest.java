@@ -17,14 +17,15 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.reactive.server.WebTestClient;
 
 /**
- * Verifies that an unreachable API upstream becomes the stable 503 contract.
- * A locally reserved-then-released port makes the failure deterministic and
- * avoids requiring an external service.
+ * Verifies that unreachable API and Finance upstreams become the stable 503
+ * contract. Locally reserved-then-released ports make the failures deterministic
+ * and avoid requiring external services.
  */
 @SpringBootTest
 class GatewayConnectionFailureIntegrationTest {
 
-    private static final int UNAVAILABLE_PORT = findUnusedPort();
+    private static final int UNAVAILABLE_API_PORT = findUnusedPort();
+    private static final int UNAVAILABLE_FINANCE_PORT = findUnusedPort();
 
     @Autowired
     private ApplicationContext context;
@@ -33,7 +34,8 @@ class GatewayConnectionFailureIntegrationTest {
 
     @DynamicPropertySource
     static void upstreamProperties(DynamicPropertyRegistry registry) {
-        registry.add("EMS_API_URL", () -> "http://127.0.0.1:" + UNAVAILABLE_PORT);
+        registry.add("EMS_API_URL", () -> "http://127.0.0.1:" + UNAVAILABLE_API_PORT);
+        registry.add("FINANCE_URL", () -> "http://127.0.0.1:" + UNAVAILABLE_FINANCE_PORT);
     }
 
     @BeforeEach
@@ -45,20 +47,30 @@ class GatewayConnectionFailureIntegrationTest {
     }
 
     @Test
-    void convertsAnUpstreamConnectionFailureIntoTheStandardUnavailableContract() {
+    void convertsAnApiUpstreamConnectionFailureIntoTheStandardUnavailableContract() {
+        assertUnavailable("/api/employees", "api-connection-failure-regression-123");
+    }
+
+    @Test
+    void convertsAFinanceUpstreamConnectionFailureIntoTheStandardUnavailableContract() {
+        assertUnavailable("/finance/reports/summary",
+                "finance-connection-failure-regression-123");
+    }
+
+    private void assertUnavailable(String path, String requestId) {
         webTestClient.mutateWith(mockJwt())
                 .get()
-                .uri("/api/employees")
-                .header("X-Request-Id", "connection-failure-regression-123")
+                .uri(path)
+                .header("X-Request-Id", requestId)
                 .exchange()
                 .expectStatus().isEqualTo(HttpStatus.SERVICE_UNAVAILABLE)
                 .expectHeader().contentTypeCompatibleWith("application/json")
-                .expectHeader().valueEquals("X-Request-Id", "connection-failure-regression-123")
+                .expectHeader().valueEquals("X-Request-Id", requestId)
                 .expectBody()
                 .jsonPath("$.status").isEqualTo(503)
                 .jsonPath("$.errorCode").isEqualTo("UPSTREAM_UNAVAILABLE")
                 .jsonPath("$.message").isEqualTo("A required upstream service is unavailable.")
-                .jsonPath("$.path").isEqualTo("/api/employees");
+                .jsonPath("$.path").isEqualTo(path);
     }
 
     private static int findUnusedPort() {
