@@ -48,10 +48,13 @@ management:
     enabled-by-default: false
     web:
       exposure:
-        include: health
+        include: health,prometheus
   endpoint:
     health:
       enabled: true
+    prometheus:
+      enabled: true
+      access: read-only
       show-details: never
       probes:
         enabled: true
