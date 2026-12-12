@@ -17,10 +17,14 @@ services:
       KEYCLOAK_ISSUER_URI: http://localhost:8180/realms/ems
       KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/ems/protocol/openid-connect/certs
     depends_on:
-      - api-stub
-      - finance-stub
-      - frontend-stub
-      - keycloak
+      api-stub:
+        condition: service_started
+      finance-stub:
+        condition: service_started
+      frontend-stub:
+        condition: service_started
+      keycloak:
+        condition: service_started
       redis:
         condition: service_healthy
 
