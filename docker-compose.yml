@@ -11,14 +11,33 @@ services:
       EMS_API_URL: http://api-stub:80
       FINANCE_URL: http://finance-stub:80
       FRONTEND_URL: http://frontend-stub:80
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_DATA_REDIS_PORT: 6379
       CORS_ALLOWED_ORIGINS: http://localhost:5173
       KEYCLOAK_ISSUER_URI: http://localhost:8180/realms/ems
       KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/ems/protocol/openid-connect/certs
     depends_on:
-      - api-stub
-      - finance-stub
-      - frontend-stub
-      - keycloak
+      api-stub:
+        condition: service_started
+      finance-stub:
+        condition: service_started
+      frontend-stub:
+        condition: service_started
+      keycloak:
+        condition: service_started
+      redis:
+        condition: service_healthy
+
+  redis:
+    image: redis:7.4.2-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
 
   api-stub:
     image: traefik/whoami:v1.11.0
@@ -98,3 +117,4 @@ volumes:
   keycloak-db-data:
   prometheus-data:
   grafana-data:
+  redis-data:

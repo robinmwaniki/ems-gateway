@@ -17,12 +17,12 @@ Set these values in the hosting provider's environment/secret manager:
 | `FRONTEND_URL` | yes | Reachable HTTPS origin for the React frontend. |
 | `KEYCLOAK_ISSUER_URI` | yes | Exact HTTPS issuer URI that appears in issued access tokens. |
 | `KEYCLOAK_JWK_SET_URI` | yes | HTTPS JWK-set endpoint reachable from the gateway network. |
-| `CORS_ALLOWED_ORIGINS` | yes | Comma-separated exact browser origins; no wildcard. |
+| `CORS_ALLOWED_ORIGINS` | yes | Comma-separated exact browser origins; no wildcard. |\n| `SPRING_DATA_REDIS_HOST` / `SPRING_DATA_REDIS_PORT` | yes | Reachable Redis endpoint (default port `6379`). |\n| `SPRING_DATA_REDIS_PASSWORD` | when required | Redis authentication secret; inject from the provider secret manager. |\n| `SPRING_DATA_REDIS_SSL_ENABLED` | recommended | Set to `true` when connecting to managed Redis over TLS. |\n| `GATEWAY_API_RATE_LIMIT_REPLENISH_RATE` | no | API tokens replenished per second; defaults to `10`. |\n| `GATEWAY_API_RATE_LIMIT_BURST_CAPACITY` | no | API burst capacity; defaults to `20`. |\n| `GATEWAY_FINANCE_RATE_LIMIT_REPLENISH_RATE` | no | Finance tokens replenished per second; defaults to `20`. |\n| `GATEWAY_FINANCE_RATE_LIMIT_BURST_CAPACITY` | no | Finance burst capacity; defaults to `40`. |
 | `SERVER_FORWARD_HEADERS_STRATEGY` | no | Defaults to `none`. Set to `framework` only behind a trusted ingress that overwrites client-supplied forwarded headers. |
 
-The gateway does not connect to PostgreSQL or Redis in this repository, and it does not currently export traces to an OTLP collector. Do not provision Redis or add Redis secrets solely for the gateway. Logs are written to standard output; the platform should collect them. If tracing or caching is introduced later, add an explicit dependency, configuration, and health/secret requirements in a separate reviewed change.
+The gateway does not connect to PostgreSQL. Redis is required for distributed route rate limiting; provide a dedicated Redis instance reachable from every gateway replica. The gateway currently exports traces to an OTLP collector when configured. Logs are written to standard output; the platform should collect them.
 
-The gateway validates tokens against the Keycloak issuer, JWK set and the fixed `ems-api` audience. It does not need Keycloak administrator credentials. Keep Keycloak admin passwords, database credentials and signing keys in the identity provider's own secret manager; never copy them into the gateway environment.
+The gateway validates tokens against the Keycloak issuer, JWK set and the fixed `ems-api` audience. Redis-backed rate limiting uses the authenticated principal name for API requests and the direct socket peer IP for requests without an authenticated principal; client-supplied `X-Forwarded-For` is not used as an identity. API and finance limits are independently configurable. Redis errors fail closed (the gateway does not silently bypass quotas), so configure Redis availability, TLS, credentials, connection limits and backups/HA according to the hosting provider. It does not need Keycloak administrator credentials. Keep Keycloak admin passwords, database credentials and signing keys in the identity provider's own secret manager; never copy them into the gateway environment.
 
 ## Container build and local run
 
@@ -40,7 +40,7 @@ docker run --rm --publish 9000:9000 \
   ems-gateway:local
 ```
 
-Use a secret manager or workload identity for credentials in real deployments; the example contains public endpoint values only. The gateway image is independent of Render and can run on any OCI-compatible container platform.
+Use a secret manager or workload identity for credentials in real deployments; the example contains public endpoint values only. The gateway image is independent of Render and can run on any OCI-compatible container platform. Production deployments must provide Redis separately; do not expose Redis publicly.
 
 ## Platform deployment patterns
 
@@ -88,7 +88,7 @@ The second request must return the expected employee profile through the gateway
 
 ## Local development
 
-The root `docker-compose.yml` remains local-only and explicitly selects the `local` profile. It starts version-pinned stub services and a development Keycloak realm.
+The root `docker-compose.yml` remains local-only and explicitly selects the `local` profile. It starts version-pinned stub services, Redis with a persistent local volume, and a development Keycloak realm. The Maven test suite expects Redis on `localhost:6379`; start it with `docker compose up -d redis` before running `mvn verify` outside CI.
 
 ```bash
 docker compose up --build
@@ -104,6 +104,8 @@ To reset local Keycloak data, use `docker compose down -v`; this permanently del
 Build and test with Java 21:
 
 ```bash
+# Start a local Redis instance first (or use the repository Compose Redis service).
+docker compose up -d redis
 ./mvnw --batch-mode --no-transfer-progress verify
 docker build --tag ems-gateway:ci .
 ```

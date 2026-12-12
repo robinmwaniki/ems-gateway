@@ -25,6 +25,16 @@ jobs:
     name: Build and test
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    services:
+      redis:
+        image: redis:7.4.2-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 20
 
     steps:
       - uses: actions/checkout@v7
@@ -37,6 +47,9 @@ jobs:
           cache: maven
 
       - name: Build and run tests
+        env:
+          SPRING_DATA_REDIS_HOST: localhost
+          SPRING_DATA_REDIS_PORT: 6379
         run: mvn --batch-mode --no-transfer-progress verify
 
       - name: Publish test results
@@ -77,8 +90,19 @@ jobs:
           FRONTEND_URL: http://127.0.0.1:5173
           CORS_ALLOWED_ORIGINS: https://app.example.test
         run: |
-          docker run --detach --name ems-gateway-ci --publish 9000:9000 \
+          docker network create ems-gateway-ci
+          docker run --detach --name ems-gateway-redis-ci --network ems-gateway-ci redis:7.4.2-alpine
+          for attempt in $(seq 1 20); do
+            if docker exec ems-gateway-redis-ci redis-cli ping | grep -q PONG; then
+              break
+            fi
+            sleep 1
+          done
+          docker exec ems-gateway-redis-ci redis-cli ping | grep -q PONG
+
+          docker run --detach --name ems-gateway-ci --network ems-gateway-ci --publish 9000:9000 \
             --env SPRING_PROFILES_ACTIVE=prod \
+            --env SPRING_DATA_REDIS_HOST=ems-gateway-redis-ci \
             --env KEYCLOAK_ISSUER_URI \
             --env KEYCLOAK_JWK_SET_URI \
             --env EMS_API_URL \
@@ -86,7 +110,7 @@ jobs:
             --env FRONTEND_URL \
             --env CORS_ALLOWED_ORIGINS \
             ems-gateway:ci
-          trap 'docker logs ems-gateway-ci; docker rm --force ems-gateway-ci' EXIT
+          trap 'docker logs ems-gateway-ci; docker rm --force ems-gateway-ci ems-gateway-redis-ci; docker network rm ems-gateway-ci' EXIT
 
           healthy=false
           for attempt in $(seq 1 30); do
