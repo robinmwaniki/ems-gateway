@@ -56,10 +56,10 @@ class GatewayExceptionHandlerTest {
         assertThat(exchange.getResponse().getStatusCode()).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
         String body = exchange.getResponse().getBodyAsString().block();
         assertThat(body)
-                .contains("\\"status\\":503")
-                .contains("\\"errorCode\\":\\"UPSTREAM_UNAVAILABLE\\"")
+                .contains("\"status\":503")
+                .contains("\"errorCode\":\"UPSTREAM_UNAVAILABLE\"")
                 .contains("A required upstream service is temporarily unavailable.")
-                .contains("\\"path\\":\\"/api/employees\\"")
+                .contains("\"path\":\"/api/employees\"")
                 .doesNotContain("emsApiCircuitBreaker");
         assertThat(exchange.getResponse().getHeaders().getFirst("X-Request-Id"))
                 .isEqualTo("request-12345");
