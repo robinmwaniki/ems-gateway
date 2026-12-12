@@ -29,6 +29,7 @@ import reactor.netty.http.server.HttpServer;
  * Verifies the application's configured reactive resource-server decoder,
  * not a separately constructed decoder. The JWKS endpoint and API upstream
  * are local ephemeral servers, so no live Keycloak or backend is required.
+ * The shared stub fixture is also used by the gateway route-forwarding tests.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @AutoConfigureWebTestClient
