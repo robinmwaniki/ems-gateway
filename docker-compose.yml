@@ -13,6 +13,7 @@ services:
     ports:
       - "9000:9000"
     environment:
+      SPRING_PROFILES_ACTIVE: local
       EMS_API_URL: http://api-stub:80
       FINANCE_URL: http://finance-stub:80
       FRONTEND_URL: http://frontend-stub:80
@@ -28,16 +29,16 @@ services:
       - keycloak
 
   api-stub:
-    image: traefik/whoami:latest
+    image: traefik/whoami:v1.11.0
 
   finance-stub:
-    image: traefik/whoami:latest
+    image: traefik/whoami:v1.11.0
 
   frontend-stub:
-    image: traefik/whoami:latest
+    image: traefik/whoami:v1.11.0
 
   keycloak-db:
-    image: postgres:17
+    image: postgres:17.6-alpine
     environment:
       POSTGRES_DB: keycloak
       POSTGRES_USER: keycloak
@@ -51,7 +52,7 @@ services:
       retries: 20
 
   keycloak:
-    image: quay.io/keycloak/keycloak:26.8
+    image: quay.io/keycloak/keycloak:26.8.0
     # --import-realm creates the "ems" realm from the file below on first start.
     # It is skipped if the realm already exists. To re-import: docker compose down -v
     command: ["start-dev", "--import-realm"]

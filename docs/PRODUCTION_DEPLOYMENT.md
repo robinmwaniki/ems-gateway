@@ -1,0 +1,111 @@
+# EMS Gateway production deployment
+
+The local Compose stack remains a development-only environment. It uses stub upstreams, a development Keycloak realm and default credentials. Never deploy that Compose stack or realm file unchanged.
+
+The production Docker image starts with the `prod` Spring profile by default. It contains only the gateway application, runs as an unprivileged user, listens on port `9000`, and exposes a readiness health check at `/actuator/health/readiness`. Production configuration requires explicit upstream and identity-provider URLs; it has no localhost or development credential fallbacks.
+
+## Required environment
+
+Set these values in the hosting provider's environment/secret manager:
+
+| Variable | Required | Purpose |
+| --- | --- | --- |
+| `SPRING_PROFILES_ACTIVE` | yes | Set to `prod` (the image default). |
+| `GATEWAY_PORT` | no | Internal listen port; defaults to `9000`. |
+| `EMS_API_URL` | yes | Reachable HTTPS origin for the Spring Boot EMS backend. |
+| `FINANCE_URL` | yes | Reachable HTTPS origin for the Finance upstream if the `/finance/**` route is retained. |
+| `FRONTEND_URL` | yes | Reachable HTTPS origin for the React frontend. |
+| `KEYCLOAK_ISSUER_URI` | yes | Exact HTTPS issuer URI that appears in issued access tokens. |
+| `KEYCLOAK_JWK_SET_URI` | yes | HTTPS JWK-set endpoint reachable from the gateway network. |
+| `CORS_ALLOWED_ORIGINS` | yes | Comma-separated exact browser origins; no wildcard. |
+| `SERVER_FORWARD_HEADERS_STRATEGY` | no | Defaults to `none`. Set to `framework` only behind a trusted ingress that overwrites client-supplied forwarded headers. |
+
+The gateway does not connect to PostgreSQL or Redis in this repository, and it does not currently export traces to an OTLP collector. Do not provision Redis or add Redis secrets solely for the gateway. Logs are written to standard output; the platform should collect them. If tracing or caching is introduced later, add an explicit dependency, configuration, and health/secret requirements in a separate reviewed change.
+
+The gateway validates tokens against the Keycloak issuer, JWK set and the fixed `ems-api` audience. It does not need Keycloak administrator credentials. Keep Keycloak admin passwords, database credentials and signing keys in the identity provider's own secret manager; never copy them into the gateway environment.
+
+## Container build and local run
+
+```bash
+docker build --tag ems-gateway:local .
+
+docker run --rm --publish 9000:9000 \
+  --env SPRING_PROFILES_ACTIVE=prod \
+  --env EMS_API_URL=https://ems-api.example.com \
+  --env FINANCE_URL=https://finance.example.com \
+  --env FRONTEND_URL=https://ems.example.com \
+  --env KEYCLOAK_ISSUER_URI=https://identity.example.com/realms/ems \
+  --env KEYCLOAK_JWK_SET_URI=https://identity.example.com/realms/ems/protocol/openid-connect/certs \
+  --env CORS_ALLOWED_ORIGINS=https://ems.example.com \
+  ems-gateway:local
+```
+
+Use a secret manager or workload identity for credentials in real deployments; the example contains public endpoint values only. The gateway image is independent of Render and can run on any OCI-compatible container platform.
+
+## Platform deployment patterns
+
+- **Render:** create a Docker web service from this repository, select the reviewed release branch, expose port `9000`, and set the required production variables in the service's environment settings. Do not use the local Compose file as the Render deployment definition.
+- **AWS:** run the image on ECS/Fargate or EKS. Inject configuration through task definitions/Secrets Manager and use an ALB HTTPS listener with the readiness path.
+- **Azure:** run on Container Apps or AKS. Use managed identity/Key Vault for secrets and configure the ingress health probe.
+- **Google Cloud:** run on Cloud Run or GKE. Configure container port `9000`, Secret Manager references and the startup/readiness probes.
+- **DigitalOcean:** use App Platform container deployment or DOKS; configure the health check and secret environment values.
+- **Kubernetes:** set container port `9000`, readiness path `/actuator/health/readiness`, liveness path `/actuator/health/liveness`, resource requests/limits and Secret references. Terminate public TLS at the ingress.
+- **Private Docker host:** run the same image behind a TLS reverse proxy; publish only the proxy publicly and keep the gateway on a private network.
+
+No provider-specific application code is required. The backend, frontend and identity provider may live on separate providers, provided the gateway has DNS and network access to their configured HTTPS origins. If a service is private, connect networks using the provider's private networking, peering or VPN rather than assuming containers share a network.
+
+## TLS, CORS and proxy trust
+
+Terminate public HTTPS at the provider load balancer or ingress. Keep upstream service traffic on private networking or HTTPS. Configure CORS with the exact frontend origin(s), for example `https://ems.example.com`; do not use `*`. Credentials are not enabled by the gateway's CORS policy.
+
+Forwarded headers are disabled by default. If the platform terminates TLS before the gateway and the application must honor the original scheme/host, set `SERVER_FORWARD_HEADERS_STRATEGY=framework` only when the ingress strips inbound client-supplied `Forwarded` and `X-Forwarded-*` headers and writes trusted values itself. Do not expose the gateway management endpoints through an unrestricted public route.
+
+## Health, ports and resources
+
+- Container port: `9000`.
+- Liveness: `/actuator/health/liveness` (also `/livez` when additional probe paths are enabled).
+- Readiness: `/actuator/health/readiness` (also `/readyz`).
+- Docker health check: `/actuator/health/readiness`.
+- Actuator exposes only health in the production profile; health details are hidden.
+
+Readiness indicates that the gateway process has started and can accept traffic. It does not prove that every downstream service is available. Use the authenticated routing smoke test below to validate the backend network path.
+
+Start with 0.5 vCPU and 512 MiB memory for a low-traffic deployment, then tune using CPU, heap, connection-pool, latency and request-concurrency metrics. The JVM uses `MaxRAMPercentage=75`; leave headroom for native Netty buffers and the operating system. Scale horizontally behind the provider load balancer; the gateway keeps no local state.
+
+## Deployment smoke test
+
+After deployment, set `GATEWAY_URL` to the public HTTPS origin and `ACCESS_TOKEN` to a short-lived test token issued by the production Keycloak realm with audience `ems-api` and a linked employee profile.
+
+```bash
+curl --fail --show-error "$GATEWAY_URL/actuator/health/readiness"
+
+curl --fail --show-error \
+  --header "Authorization: Bearer $ACCESS_TOKEN" \
+  "$GATEWAY_URL/api/me/profile"
+```
+
+The second request must return the expected employee profile through the gateway. A 401/403 indicates token, issuer, audience or downstream authorization configuration; a connection/5xx error indicates DNS, TLS, network policy or upstream availability. Do not paste access tokens into logs or support tickets.
+
+## Local development
+
+The root `docker-compose.yml` remains local-only and explicitly selects the `local` profile. It starts version-pinned stub services and a development Keycloak realm.
+
+```bash
+docker compose up --build
+# Gateway: http://localhost:9000
+# Keycloak: http://localhost:8180
+docker compose down
+```
+
+To reset local Keycloak data, use `docker compose down -v`; this permanently deletes the local Keycloak database volume. Never run that command against production data.
+
+## Release and compatibility
+
+Build and test with Java 21:
+
+```bash
+./mvnw --batch-mode --no-transfer-progress verify
+docker build --tag ems-gateway:ci .
+```
+
+Deploy the gateway and backend independently. Keep the `ems-api` audience contract and route paths compatible across releases. Promote the gateway only after the image build, tests, health probe and authenticated backend smoke test pass.

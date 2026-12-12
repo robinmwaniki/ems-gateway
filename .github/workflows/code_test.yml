@@ -46,3 +46,56 @@ jobs:
           files: |
             target/surefire-reports/**/*.xml
             target/failsafe-reports/TEST-*.xml
+
+  container:
+    name: Build and smoke-test production image
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Validate local Compose configuration
+        run: docker compose config --quiet
+
+      - name: Build production container
+        run: docker build --tag ems-gateway:ci .
+
+      - name: Verify non-root runtime
+        run: test "$(docker image inspect ems-gateway:ci --format '{{.Config.User}}')" = "app"
+
+      - name: Smoke-test production readiness and liveness
+        env:
+          KEYCLOAK_ISSUER_URI: https://identity.example.test/realms/ems
+          KEYCLOAK_JWK_SET_URI: https://identity.example.test/realms/ems/protocol/openid-connect/certs
+          EMS_API_URL: http://127.0.0.1:8080
+          FINANCE_URL: http://127.0.0.1:8081
+          FRONTEND_URL: http://127.0.0.1:5173
+          CORS_ALLOWED_ORIGINS: https://app.example.test
+        run: |
+          docker run --detach --name ems-gateway-ci --publish 9000:9000 \
+            --env SPRING_PROFILES_ACTIVE=prod \
+            --env KEYCLOAK_ISSUER_URI \
+            --env KEYCLOAK_JWK_SET_URI \
+            --env EMS_API_URL \
+            --env FINANCE_URL \
+            --env FRONTEND_URL \
+            --env CORS_ALLOWED_ORIGINS \
+            ems-gateway:ci
+          trap 'docker logs ems-gateway-ci; docker rm --force ems-gateway-ci' EXIT
+
+          healthy=false
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:9000/actuator/health/readiness >/dev/null; then
+              healthy=true
+              break
+            fi
+            if [ "$(docker inspect --format '{{.State.Running}}' ems-gateway-ci)" != "true" ]; then
+              echo "Gateway container exited before becoming ready."
+              exit 1
+            fi
+            sleep 2
+          done
+          test "$healthy" = true
+          curl --fail --silent http://127.0.0.1:9000/actuator/health/liveness >/dev/null
