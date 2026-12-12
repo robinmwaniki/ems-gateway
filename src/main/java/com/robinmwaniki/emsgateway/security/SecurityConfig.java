@@ -58,6 +58,14 @@ public class SecurityConfig {
                         .pathMatchers("/api/**").authenticated()
                         .anyExchange().permitAll())
                 .oauth2ResourceServer(oauth2 -> oauth2
+                        // Invalid bearer tokens are rejected inside the resource-server
+                        // filter, so configure its entry point as well as the chain-level one.
+                        .authenticationEntryPoint((exchange, exception) ->
+                                errors.write(exchange, HttpStatus.UNAUTHORIZED,
+                                        "UNAUTHENTICATED", "Authentication is required."))
+                        .accessDeniedHandler((exchange, exception) ->
+                                errors.write(exchange, HttpStatus.FORBIDDEN,
+                                        "FORBIDDEN", "You are not allowed to access this resource."))
                         .jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter())));
 
         return http.build();
