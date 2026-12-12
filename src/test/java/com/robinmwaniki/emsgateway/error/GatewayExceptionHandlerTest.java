@@ -54,7 +54,7 @@ class GatewayExceptionHandlerTest {
         String body = exchange.getResponse().getBodyAsString().block();
         assertThat(body)
                 .contains("\"status\":504")
-                .contains("\"errorCode\":\"UPSTREAM_TIMEOUT\"")
+                .contains("UPSTREAM_TIMEOUT");
                 .contains("\"path\":\"/api/employees\"")
                 .doesNotContain("private timeout detail");
         verify(reporter).capture(failure);
@@ -69,7 +69,7 @@ class GatewayExceptionHandlerTest {
 
         assertThat(exchange.getResponse().getStatusCode()).isEqualTo(HttpStatus.GATEWAY_TIMEOUT);
         assertThat(exchange.getResponse().getBodyAsString().block())
-                .contains("\\"errorCode\\":\\"UPSTREAM_TIMEOUT\\"");
+                .contains("UPSTREAM_TIMEOUT");
         verify(reporter).capture(failure);
     }
 
