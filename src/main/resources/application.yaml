@@ -39,12 +39,25 @@ spring:
               uri: ${EMS_API_URL:http://localhost:8080}
               predicates:
                 - Path=/api/**
+              filters:
+                - name: RequestRateLimiter
+                  args:
+                    key-resolver: "#{@principalOrClientKeyResolver}"
+                    redis-rate-limiter.replenishRate: ${GATEWAY_API_RATE_LIMIT_REPLENISH_RATE:10}
+                    redis-rate-limiter.burstCapacity: ${GATEWAY_API_RATE_LIMIT_BURST_CAPACITY:20}
+                    redis-rate-limiter.requestedTokens: 1
             - id: finance
               uri: ${FINANCE_URL:http://localhost:8081}
               predicates:
                 - Path=/finance/**
               filters:
                 - StripPrefix=1
+                - name: RequestRateLimiter
+                  args:
+                    key-resolver: "#{@principalOrClientKeyResolver}"
+                    redis-rate-limiter.replenishRate: ${GATEWAY_FINANCE_RATE_LIMIT_REPLENISH_RATE:20}
+                    redis-rate-limiter.burstCapacity: ${GATEWAY_FINANCE_RATE_LIMIT_BURST_CAPACITY:40}
+                    redis-rate-limiter.requestedTokens: 1
             - id: frontend
               uri: ${FRONTEND_URL:http://localhost:5173}
               order: 1000
