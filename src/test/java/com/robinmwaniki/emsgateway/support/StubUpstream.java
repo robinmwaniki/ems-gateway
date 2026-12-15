@@ -35,7 +35,7 @@ public final class StubUpstream implements AutoCloseable {
                         .header("Content-Type", "application/json")
                         .header("X-Stub-Upstream", name)
                         .header("X-Stub-Upstream-Uri", request.uri())
-                        .sendString(Mono.just("{\\"upstream\\":\\"" + name + "\\"}"))
+                        .sendString(Mono.just("{\"upstream\":\"" + name + "\"}"))
                         .then())
                 .bindNow();
         return new StubUpstream(status, server);
