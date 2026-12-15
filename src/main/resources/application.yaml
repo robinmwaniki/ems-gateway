@@ -64,6 +64,11 @@ spring:
                 - name: CircuitBreaker
                   args:
                     name: emsApiCircuitBreaker
+                    statusCodes:
+                      - INTERNAL_SERVER_ERROR
+                      - BAD_GATEWAY
+                      - SERVICE_UNAVAILABLE
+                      - GATEWAY_TIMEOUT
 
                 - name: ConcurrencyBulkhead
                   args:
@@ -82,6 +87,11 @@ spring:
                 - name: CircuitBreaker
                   args:
                     name: financeCircuitBreaker
+                    statusCodes:
+                      - INTERNAL_SERVER_ERROR
+                      - BAD_GATEWAY
+                      - SERVICE_UNAVAILABLE
+                      - GATEWAY_TIMEOUT
 
                 - StripPrefix=1
                 - name: ConcurrencyBulkhead
