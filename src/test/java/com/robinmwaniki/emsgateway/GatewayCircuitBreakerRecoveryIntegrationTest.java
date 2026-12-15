@@ -33,6 +33,8 @@ class GatewayCircuitBreakerRecoveryIntegrationTest {
     @DynamicPropertySource
     static void circuitBreakerProperties(DynamicPropertyRegistry registry) {
         registry.add("EMS_API_URL", API_UPSTREAM::baseUrl);
+        registry.add("spring.data.redis.host", () -> "127.0.0.1");
+        registry.add("spring.data.redis.port", () -> "6379");
         registry.add("GATEWAY_CIRCUIT_BREAKER_WINDOW_SIZE", () -> "2");
         registry.add("GATEWAY_CIRCUIT_BREAKER_MINIMUM_CALLS", () -> "2");
         registry.add("GATEWAY_CIRCUIT_BREAKER_FAILURE_RATE", () -> "50");
