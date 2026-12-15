@@ -65,10 +65,10 @@ spring:
                   args:
                     name: emsApiCircuitBreaker
                     statusCodes:
-                      - '500'
-                      - '502'
-                      - '503'
-                      - '504'
+                      - INTERNAL_SERVER_ERROR
+                      - BAD_GATEWAY
+                      - SERVICE_UNAVAILABLE
+                      - GATEWAY_TIMEOUT
 
                 - name: ConcurrencyBulkhead
                   args:
@@ -88,10 +88,10 @@ spring:
                   args:
                     name: financeCircuitBreaker
                     statusCodes:
-                      - '500'
-                      - '502'
-                      - '503'
-                      - '504'
+                      - INTERNAL_SERVER_ERROR
+                      - BAD_GATEWAY
+                      - SERVICE_UNAVAILABLE
+                      - GATEWAY_TIMEOUT
 
                 - StripPrefix=1
                 - name: ConcurrencyBulkhead
