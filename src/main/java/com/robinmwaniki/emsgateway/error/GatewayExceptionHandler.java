@@ -40,19 +40,16 @@ public class GatewayExceptionHandler implements WebExceptionHandler {
     @Override
     public Mono<Void> handle(ServerWebExchange exchange, Throwable failure) {
         Throwable cause = Exceptions.unwrap(failure);
-        while (cause.getCause() != null && cause.getCause() != cause) {
-            cause = cause.getCause();
-        }
 
         if (exchange.getResponse().isCommitted()) {
             return Mono.error(failure);
         }
 
-        if (cause instanceof CallNotPermittedException) {
+        if (hasCause(failure, CallNotPermittedException.class)) {
             return writer.write(exchange, HttpStatus.SERVICE_UNAVAILABLE,
                     "UPSTREAM_UNAVAILABLE", "A required upstream service is temporarily unavailable.");
         }
-        if (cause instanceof PayloadTooLargeException) {
+        if (hasCause(failure, PayloadTooLargeException.class)) {
             return writer.write(exchange, HttpStatus.PAYLOAD_TOO_LARGE,
                     "REQUEST_TOO_LARGE", "The request body exceeds the allowed size.");
         }
@@ -61,12 +58,14 @@ public class GatewayExceptionHandler implements WebExceptionHandler {
             return writer.write(exchange, HttpStatus.GATEWAY_TIMEOUT,
                     "UPSTREAM_TIMEOUT", "The upstream service did not respond in time.");
         }
-        if (cause instanceof ConnectException || cause instanceof UnknownHostException) {
+        if (hasCause(failure, ConnectException.class)
+                || hasCause(failure, UnknownHostException.class)) {
             report(cause);
             return writer.write(exchange, HttpStatus.SERVICE_UNAVAILABLE,
                     "UPSTREAM_UNAVAILABLE", "A required upstream service is unavailable.");
         }
-        if (cause instanceof ResponseStatusException responseStatus) {
+        ResponseStatusException responseStatus = findCause(failure, ResponseStatusException.class);
+        if (responseStatus != null) {
             HttpStatus status = HttpStatus.resolve(responseStatus.getStatusCode().value());
             if (status != null && status.is4xxClientError()) {
                 return writer.write(exchange, responseStatus.getStatusCode(),
@@ -84,6 +83,25 @@ public class GatewayExceptionHandler implements WebExceptionHandler {
         report(cause);
         return writer.write(exchange, HttpStatus.INTERNAL_SERVER_ERROR,
                 "GATEWAY_ERROR", "An unexpected gateway error occurred.");
+    }
+
+    private boolean hasCause(Throwable failure, Class<? extends Throwable> type) {
+        return findCause(failure, type) != null;
+    }
+
+    private <T extends Throwable> T findCause(Throwable failure, Class<T> type) {
+        Throwable current = Exceptions.unwrap(failure);
+        while (current != null) {
+            if (type.isInstance(current)) {
+                return type.cast(current);
+            }
+            Throwable next = current.getCause();
+            if (next == current) {
+                break;
+            }
+            current = next;
+        }
+        return null;
     }
 
     private boolean hasTimeoutCause(Throwable failure) {
