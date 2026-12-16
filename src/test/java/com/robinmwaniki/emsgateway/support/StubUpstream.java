@@ -14,10 +14,12 @@ import reactor.netty.http.server.HttpServer;
 public final class StubUpstream implements AutoCloseable {
 
     private final AtomicInteger responseStatus;
+    private final AtomicInteger requestCount;
     private final DisposableServer server;
 
-    private StubUpstream(AtomicInteger responseStatus, DisposableServer server) {
+    private StubUpstream(AtomicInteger responseStatus, AtomicInteger requestCount, DisposableServer server) {
         this.responseStatus = responseStatus;
+        this.requestCount = requestCount;
         this.server = server;
     }
 
@@ -47,6 +49,10 @@ public final class StubUpstream implements AutoCloseable {
 
     public String baseUrl() {
         return "http://127.0.0.1:" + server.port();
+    }
+
+    public int requestCount() {
+        return requestCount.get();
     }
 
     @Override
