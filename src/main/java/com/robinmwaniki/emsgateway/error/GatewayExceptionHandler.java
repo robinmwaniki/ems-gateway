@@ -14,6 +14,7 @@ import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
+import org.springframework.cloud.gateway.support.ServiceUnavailableException;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.server.ServerWebExchange;
 import org.springframework.web.server.WebExceptionHandler;
@@ -49,7 +50,11 @@ public class GatewayExceptionHandler implements WebExceptionHandler {
             return Mono.error(failure);
         }
 
-        if (hasCause(failure, CallNotPermittedException.class)) {
+        // Spring Cloud Gateway's CircuitBreaker filter emits this exception when
+        // the breaker is OPEN; it is distinct from Resilience4j's direct
+        // CallNotPermittedException and must retain the public 503 contract.
+        if (hasCause(failure, ServiceUnavailableException.class)
+                || hasCause(failure, CallNotPermittedException.class)) {
             return writer.write(exchange, HttpStatus.SERVICE_UNAVAILABLE,
                     "UPSTREAM_UNAVAILABLE", "A required upstream service is temporarily unavailable.");
         }
