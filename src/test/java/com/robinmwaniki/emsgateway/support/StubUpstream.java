@@ -29,18 +29,23 @@ public final class StubUpstream implements AutoCloseable {
 
     public static StubUpstream start(String name, int initialStatus) {
         AtomicInteger status = new AtomicInteger(initialStatus);
+        AtomicInteger requestCount = new AtomicInteger();
         DisposableServer server = HttpServer.create()
                 .host("127.0.0.1")
                 .port(0)
-                .handle((request, response) -> response
-                        .status(status.get())
-                        .header("Content-Type", "application/json")
-                        .header("X-Stub-Upstream", name)
-                        .header("X-Stub-Upstream-Uri", request.uri())
-                        .sendString(Mono.just("{\"upstream\":\"" + name + "\"}"))
-                        .then())
+                .handle((request, response) -> {
+                    requestCount.incrementAndGet();
+                    return request.receive().aggregate().asString().defaultIfEmpty("")
+                            .then(response
+                                    .status(status.get())
+                                    .header("Content-Type", "application/json")
+                                    .header("X-Stub-Upstream", name)
+                                    .header("X-Stub-Upstream-Uri", request.uri())
+                                    .sendString(Mono.just("{\"upstream\":\"" + name + "\"}"))
+                                    .then());
+                })
                 .bindNow();
-        return new StubUpstream(status, server);
+        return new StubUpstream(status, requestCount, server);
     }
 
     public void setResponseStatus(int status) {
