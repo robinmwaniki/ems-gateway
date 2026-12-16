@@ -1,6 +1,6 @@
 # EMS Gateway
 
-A Spring Cloud Gateway (WebFlux) edge service for routing browser and API traffic to the Employee Management System and Finance API. It centralizes Keycloak JWT validation, CORS policy, request limits, rate limiting, resilience controls, correlation IDs and operational telemetry.
+A Spring Cloud Gateway (WebFlux) edge service for routing browser and API traffic to the Employee Management System and configured upstream applications. It centralizes Keycloak JWT validation, CORS policy, request limits, rate limiting, resilience controls, correlation IDs and operational telemetry.
 
 ## Architecture
 
@@ -9,7 +9,7 @@ flowchart TD
     CLIENT[Browser / API client] --> GW[EMS Gateway :9000]
     KC[Keycloak issuer + JWKS] -->|JWT validation| GW
     GW -->|/api/** · configured EMS_API_URL| EMS[EMS Spring Boot API]
-    GW -->|/finance/** · configured FINANCE_URL| FIN[Finance upstream]
+    GW -->|/finance/** · configured FINANCE_URL| FIN[Configured Finance upstream]
     GW -->|/** · configured FRONTEND_URL| UI[React frontend]
     GW --> REDIS[(Redis rate-limit state)]
     GW --> METRICS[Prometheus / Actuator]
@@ -17,29 +17,37 @@ flowchart TD
     GW --> SENTRY[Optional Sentry reporting]
 ```
 
-The current upstream routes use explicitly configured origins. Eureka-based service discovery and multi-instance load balancing are not enabled yet; do not interpret the existing circuit breakers and bulkheads as discovery-based routing.
+The upstream routes use explicitly configured origins. Eureka-based service discovery and multi-instance load balancing are not enabled; circuit breakers and bulkheads do not provide service discovery.
 
 ## Routes
 
 | Gateway path | Upstream | Behavior |
 | --- | --- | --- |
 | `/api/**` | `EMS_API_URL` | Authenticated EMS API traffic, circuit breaker, concurrency bulkhead, Redis rate limiter and request-size limit. |
-| `/finance/**` | `FINANCE_URL` | Authenticated Finance traffic, strips the `/finance` prefix, and applies independent resilience/rate/body limits. |
+| `/finance/**` | `FINANCE_URL` | Authenticated upstream traffic; strips the `/finance` prefix and applies independent resilience, rate and body-size limits. |
 | `/**` | `FRONTEND_URL` | Frontend fallback route. |
 
-The gateway does not store application or financial records. The EMS backend and Finance service remain authoritative for domain authorization and data access.
+The gateway does not store application or financial records. Downstream services remain authoritative for domain authorization and data access.
+
+## Finance integration status
+
+The `/finance/**` route is a configurable proxy route, not proof that the Student Finance Manager is currently an API-compatible upstream.
+
+The Student Finance Manager is a Laravel application whose protected pages currently use Laravel session authentication. The gateway's Finance route requires a Keycloak bearer token and forwards the request after stripping the `/finance` prefix. Those authentication and routing contracts are not interchangeable.
+
+**Do not point `FINANCE_URL` at the current Student Finance Manager deployment and assume Finance API integration is complete.** A production integration needs an explicitly designed API boundary and compatible authentication (or a separately secured adapter). Until that exists, keep the Finance upstream unset or point it only at a service that implements the expected contract. Do not weaken the gateway's Finance authentication to make the session-based application appear compatible.
 
 ## Security boundary
 
 - Validates Keycloak access tokens using the configured issuer, JWK set and the `ems-api` audience.
 - Converts configured Keycloak roles to Spring Security authorities.
 - Requires bearer authentication for `/api/**` and `/finance/**`; CORS preflight requests are permitted.
-- Uses exact configured browser origins; credentials are not enabled in the gateway CORS policy.
+- Uses configured browser origins; credentials are not enabled in the gateway CORS policy.
 - Does not trust client-supplied `X-Forwarded-For` as the rate-limit identity.
-- Uses safe, structured error responses with a correlation `X-Request-Id`.
-- Keeps Sentry disabled unless a DSN is configured; request bodies and PII are not attached by default.
+- Uses structured error responses with a correlation `X-Request-Id`.
+- Keeps Sentry optional; request bodies and default PII are not attached by default.
 
-Frontend route guards are not a security boundary. The downstream services must independently enforce authorization for every protected operation.
+Frontend route guards are not a security boundary. Downstream services must independently enforce authorization for every protected operation.
 
 ## Resilience and observability
 
@@ -68,20 +76,12 @@ docker compose --profile monitoring up --build -d
 
 ## Production deployment
 
-Use the production container profile and configure all required upstream, Keycloak, CORS and Redis values through the hosting provider's environment/secret manager.
+Use the production container profile and configure upstream, Keycloak, CORS and Redis values through the hosting provider's environment/secret manager.
 
 See:
 - [Production deployment and required environment](docs/PRODUCTION_DEPLOYMENT.md)
 - [Gateway integration and performance smoke tests](docs/GATEWAY_TESTING.md)
 - [Standard gateway error contract](docs/gateway-error-contract.md)
-
-## Current engineering follow-ups
-
-These capabilities are intentionally not described as complete:
-
-- [Issue #4 — discovery-based load balancing and resilient upstream routing](https://github.com/robinmwaniki/ems-gateway/issues/4): existing circuit breakers and bulkheads are in place; Eureka registration/discovery and healthy-instance routing remain to be implemented and verified.
-- [Issue #13 — aggregated OpenAPI documentation](https://github.com/robinmwaniki/ems-gateway/issues/13): publish authenticated, accurate downstream API specifications through the gateway.
-- [Issue #16 — safe route-specific caching](https://github.com/robinmwaniki/ems-gateway/issues/16): only introduce caching after a non-sensitive, shared response is identified and its cache key, TTL and invalidation are tested.
 
 ## Quality checks
 
@@ -95,3 +95,4 @@ The test suite uses local stub upstreams and a Redis service for deterministic g
 
 - [EMS backend](https://github.com/robinmwaniki/employment-management-system)
 - [EMS frontend](https://github.com/robinmwaniki/ems_frontend)
+- [Student Finance Manager](https://github.com/robinmwaniki/Student-finance-manager)
