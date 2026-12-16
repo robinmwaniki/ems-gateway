@@ -7,7 +7,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.cloud.gateway.filter.GatewayFilterChain;
 import org.springframework.cloud.gateway.filter.GlobalFilter;
 import org.springframework.core.Ordered;
-import org.springframework.core.io.buffer.DataBuffer;
+import org.springframework.core.io.buffer.DataBufferFactory;
 import org.springframework.core.io.buffer.DataBufferLimitException;
 import org.springframework.core.io.buffer.DataBufferUtils;
 import org.springframework.http.HttpHeaders;
@@ -75,13 +75,14 @@ public class RequestBodySizeLimitFilter implements GlobalFilter, Ordered {
                         return chain.filter(exchange);
                     }
                     ServerHttpRequest decoratedRequest = requestWithBufferedBody(
-                            exchange.getRequest(), body.orElseThrow());
+                            exchange.getRequest(), body.orElseThrow(), exchange.getResponse().bufferFactory());
                     return chain.filter(exchange.mutate().request(decoratedRequest).build());
                 })
                 .onErrorResume(DataBufferLimitException.class, ignored -> reject(exchange));
     }
 
-    private ServerHttpRequest requestWithBufferedBody(ServerHttpRequest request, byte[] body) {
+    private ServerHttpRequest requestWithBufferedBody(
+            ServerHttpRequest request, byte[] body, DataBufferFactory bufferFactory) {
         HttpHeaders headers = new HttpHeaders();
         headers.putAll(request.getHeaders());
         headers.remove(HttpHeaders.TRANSFER_ENCODING);
@@ -96,7 +97,7 @@ public class RequestBodySizeLimitFilter implements GlobalFilter, Ordered {
             @Override
             public Flux<DataBuffer> getBody() {
                 return Flux.defer(() -> Flux.just(
-                        getDelegate().bufferFactory().wrap(body)));
+                        bufferFactory.wrap(body)));
             }
         };
     }
