@@ -4,6 +4,8 @@ import static org.springframework.security.test.web.reactive.server.SecurityMock
 import static org.springframework.security.test.web.reactive.server.SecurityMockServerConfigurers.springSecurity;
 
 import com.robinmwaniki.emsgateway.support.StubUpstream;
+import io.github.resilience4j.circuitbreaker.CircuitBreaker;
+import io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -27,6 +29,9 @@ class GatewayCircuitBreakerRecoveryIntegrationTest {
 
     @Autowired
     private ApplicationContext context;
+
+    @Autowired
+    private CircuitBreakerRegistry circuitBreakerRegistry;
 
     private WebTestClient webTestClient;
 
@@ -61,6 +66,11 @@ class GatewayCircuitBreakerRecoveryIntegrationTest {
             throws InterruptedException {
         request().expectStatus().isEqualTo(HttpStatus.INTERNAL_SERVER_ERROR);
         request().expectStatus().isEqualTo(HttpStatus.INTERNAL_SERVER_ERROR);
+
+        CircuitBreaker circuitBreaker = circuitBreakerRegistry.circuitBreaker("emsApiCircuitBreaker");
+        org.assertj.core.api.Assertions.assertThat(circuitBreaker.getState())
+                .as("two configured upstream 5xx responses should open the API circuit breaker")
+                .isEqualTo(CircuitBreaker.State.OPEN);
 
         request()
                 .expectStatus().isEqualTo(HttpStatus.SERVICE_UNAVAILABLE)
