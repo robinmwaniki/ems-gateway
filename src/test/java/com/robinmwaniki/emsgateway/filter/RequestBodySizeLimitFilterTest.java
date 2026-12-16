@@ -1,9 +1,11 @@
 package com.robinmwaniki.emsgateway.filter;
 
 import static org.assertj.core.api.Assertions.assertThat;
+
+import java.util.concurrent.atomic.AtomicBoolean;
+
 import com.robinmwaniki.emsgateway.error.GatewayErrorResponseWriter;
 import tools.jackson.databind.json.JsonMapper;
-import java.util.concurrent.atomic.AtomicBoolean;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
