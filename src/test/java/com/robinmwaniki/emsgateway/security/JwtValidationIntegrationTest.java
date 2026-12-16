@@ -17,6 +17,8 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.web.reactive.function.BodyInserters;
+import reactor.core.publisher.Flux;
 import org.springframework.boot.webtestclient.autoconfigure.AutoConfigureWebTestClient;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -58,6 +60,7 @@ class JwtValidationIntegrationTest {
         registry.add("KEYCLOAK_JWK_SET_URI", () -> "http://127.0.0.1:" + JWKS_SERVER.port() + "/jwks");
         registry.add("EMS_API_URL", API_UPSTREAM::baseUrl);
         registry.add("FINANCE_URL", FINANCE_UPSTREAM::baseUrl);
+        registry.add("EMS_API_MAX_REQUEST_BODY_BYTES", () -> "4");
     }
 
     @AfterAll
@@ -75,6 +78,29 @@ class JwtValidationIntegrationTest {
                 .exchange()
                 .expectStatus().isOk()
                 .expectHeader().valueEquals("X-Stub-Upstream", "api");
+    }
+
+    @Test
+    void rejectsChunkedApiBodyOverLimitWithStandard413WithoutForwarding() throws Exception {
+        int forwardedRequestsBefore = API_UPSTREAM.requestCount();
+
+        webTestClient.post()
+                .uri("/api/employees")
+                .headers(headers -> headers.setBearerAuth(
+                        bearerToken(ISSUER, List.of(AUDIENCE), SIGNING_KEY)))
+                .contentType(org.springframework.http.MediaType.TEXT_PLAIN)
+                .body(BodyInserters.fromPublisher(Flux.just("123", "456"), String.class))
+                .exchange()
+                .expectStatus().isEqualTo(413)
+                .expectHeader().contentTypeCompatibleWith(org.springframework.http.MediaType.APPLICATION_JSON)
+                .expectBody()
+                .jsonPath("$.status").isEqualTo(413)
+                .jsonPath("$.errorCode").isEqualTo("REQUEST_TOO_LARGE")
+                .jsonPath("$.message").isEqualTo("The request body exceeds the allowed size.")
+                .jsonPath("$.path").isEqualTo("/api/employees");
+
+        org.assertj.core.api.Assertions.assertThat(API_UPSTREAM.requestCount())
+                .isEqualTo(forwardedRequestsBefore);
     }
 
     @Test

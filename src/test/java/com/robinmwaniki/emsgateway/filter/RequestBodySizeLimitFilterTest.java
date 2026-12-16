@@ -1,11 +1,12 @@
 package com.robinmwaniki.emsgateway.filter;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.catchThrowable;
+
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import com.robinmwaniki.emsgateway.error.GatewayErrorResponseWriter;
-import com.robinmwaniki.emsgateway.error.PayloadTooLargeException;
 import tools.jackson.databind.json.JsonMapper;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.core.io.buffer.DataBuffer;
@@ -54,10 +55,16 @@ class RequestBodySizeLimitFilterTest {
         MockServerWebExchange exchange = MockServerWebExchange.from(
                 MockServerHttpRequest.post("http://localhost/api/employees").body(body));
 
-        Throwable failure = catchThrowable(() -> filter.filter(exchange,
-                forwarded -> forwarded.getRequest().getBody().then()).block());
+        AtomicBoolean forwarded = new AtomicBoolean();
+        filter.filter(exchange, request -> {
+            forwarded.set(true);
+            return request.getRequest().getBody().then();
+        }).block();
 
-        assertThat(failure).isInstanceOf(PayloadTooLargeException.class);
+        assertThat(exchange.getResponse().getStatusCode()).isEqualTo(HttpStatus.PAYLOAD_TOO_LARGE);
+        assertThat(exchange.getResponse().getBodyAsString().block())
+                .contains("\"errorCode\":\"REQUEST_TOO_LARGE\"");
+        assertThat(forwarded).isFalse();
     }
 
     @Test

@@ -14,10 +14,12 @@ import reactor.netty.http.server.HttpServer;
 public final class StubUpstream implements AutoCloseable {
 
     private final AtomicInteger responseStatus;
+    private final AtomicInteger requestCount;
     private final DisposableServer server;
 
-    private StubUpstream(AtomicInteger responseStatus, DisposableServer server) {
+    private StubUpstream(AtomicInteger responseStatus, AtomicInteger requestCount, DisposableServer server) {
         this.responseStatus = responseStatus;
+        this.requestCount = requestCount;
         this.server = server;
     }
 
@@ -27,18 +29,23 @@ public final class StubUpstream implements AutoCloseable {
 
     public static StubUpstream start(String name, int initialStatus) {
         AtomicInteger status = new AtomicInteger(initialStatus);
+        AtomicInteger requestCount = new AtomicInteger();
         DisposableServer server = HttpServer.create()
                 .host("127.0.0.1")
                 .port(0)
-                .handle((request, response) -> response
-                        .status(status.get())
-                        .header("Content-Type", "application/json")
-                        .header("X-Stub-Upstream", name)
-                        .header("X-Stub-Upstream-Uri", request.uri())
-                        .sendString(Mono.just("{\"upstream\":\"" + name + "\"}"))
-                        .then())
+                .handle((request, response) -> {
+                    requestCount.incrementAndGet();
+                    return request.receive().aggregate().asString().defaultIfEmpty("")
+                            .then(response
+                                    .status(status.get())
+                                    .header("Content-Type", "application/json")
+                                    .header("X-Stub-Upstream", name)
+                                    .header("X-Stub-Upstream-Uri", request.uri())
+                                    .sendString(Mono.just("{\"upstream\":\"" + name + "\"}"))
+                                    .then());
+                })
                 .bindNow();
-        return new StubUpstream(status, server);
+        return new StubUpstream(status, requestCount, server);
     }
 
     public void setResponseStatus(int status) {
@@ -47,6 +54,10 @@ public final class StubUpstream implements AutoCloseable {
 
     public String baseUrl() {
         return "http://127.0.0.1:" + server.port();
+    }
+
+    public int requestCount() {
+        return requestCount.get();
     }
 
     @Override
