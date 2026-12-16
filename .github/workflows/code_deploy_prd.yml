@@ -47,6 +47,11 @@ jobs:
             type=raw,value=latest
             type=sha,prefix=sha-
 
+      - name: Report image-only publication
+        if: vars.DEPLOY_HOST == ''
+        run: |
+          echo "::warning::DEPLOY_HOST is not configured. The image was published to GHCR, but no production deployment was performed."
+
       - name: Build and push image
         uses: docker/build-push-action@v7
         with:
@@ -75,6 +80,31 @@ jobs:
       contents: read
 
     steps:
+      - name: Validate production deployment configuration
+        env:
+          DEPLOY_HOST: ${{ vars.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ vars.DEPLOY_USER }}
+          DEPLOY_PATH: ${{ vars.DEPLOY_PATH }}
+          KNOWN_HOSTS: ${{ vars.DEPLOY_KNOWN_HOSTS }}
+          HEALTHCHECK_URL: ${{ vars.HEALTHCHECK_URL }}
+          SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+        run: |
+          set -euo pipefail
+
+          # A configured deployment must have every required setting. Do not
+          # report a successful release when deployment or verification is skipped.
+          : "${DEPLOY_HOST:?DEPLOY_HOST is required}"
+          : "${DEPLOY_USER:?DEPLOY_USER is required}"
+          : "${DEPLOY_PATH:?DEPLOY_PATH is required}"
+          : "${KNOWN_HOSTS:?DEPLOY_KNOWN_HOSTS is required}"
+          : "${SSH_KEY:?DEPLOY_SSH_KEY secret is required}"
+          : "${HEALTHCHECK_URL:?HEALTHCHECK_URL is required when deploying}"
+
+          case "$HEALTHCHECK_URL" in
+            https://*|http://*) ;;
+            *) echo "::error::HEALTHCHECK_URL must use http:// or https://"; exit 1 ;;
+          esac
+
       - name: Deploy over SSH
         env:
           DEPLOY_HOST: ${{ vars.DEPLOY_HOST }}
@@ -95,7 +125,6 @@ jobs:
             "cd '$DEPLOY_PATH' && docker compose pull && docker compose up -d"
 
       - name: Smoke test
-        if: vars.HEALTHCHECK_URL != ''
         env:
           HEALTHCHECK_URL: ${{ vars.HEALTHCHECK_URL }}
         run: |
