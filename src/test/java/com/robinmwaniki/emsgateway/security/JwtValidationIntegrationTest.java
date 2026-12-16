@@ -82,6 +82,8 @@ class JwtValidationIntegrationTest {
 
     @Test
     void rejectsChunkedApiBodyOverLimitWithStandard413WithoutForwarding() throws Exception {
+        int forwardedRequestsBefore = API_UPSTREAM.requestCount();
+
         webTestClient.post()
                 .uri("/api/employees")
                 .headers(headers -> headers.setBearerAuth(
@@ -96,6 +98,9 @@ class JwtValidationIntegrationTest {
                 .jsonPath("$.errorCode").isEqualTo("REQUEST_TOO_LARGE")
                 .jsonPath("$.message").isEqualTo("The request body exceeds the allowed size.")
                 .jsonPath("$.path").isEqualTo("/api/employees");
+
+        org.assertj.core.api.Assertions.assertThat(API_UPSTREAM.requestCount())
+                .isEqualTo(forwardedRequestsBefore);
     }
 
     @Test
