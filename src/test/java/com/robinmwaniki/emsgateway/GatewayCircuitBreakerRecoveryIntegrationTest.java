@@ -20,7 +20,7 @@ import org.springframework.test.web.reactive.server.WebTestClient;
 /**
  * Exercises the configured API circuit breaker through the real gateway filter
  * and a controllable local upstream. Small thresholds are isolated to this test
- * context; production defaults remain unchanged.
+ * context; production breaker thresholds and wait durations remain unchanged.
  */
 @SpringBootTest
 class GatewayCircuitBreakerRecoveryIntegrationTest {
@@ -43,7 +43,9 @@ class GatewayCircuitBreakerRecoveryIntegrationTest {
         registry.add("GATEWAY_CIRCUIT_BREAKER_WINDOW_SIZE", () -> "2");
         registry.add("GATEWAY_CIRCUIT_BREAKER_MINIMUM_CALLS", () -> "2");
         registry.add("GATEWAY_CIRCUIT_BREAKER_FAILURE_RATE", () -> "50");
-        registry.add("GATEWAY_CIRCUIT_BREAKER_OPEN_WAIT", () -> "1s");
+        // Keep the breaker open long enough for deterministic assertions. The test
+        // explicitly advances it to HALF_OPEN after the stub recovers.
+        registry.add("GATEWAY_CIRCUIT_BREAKER_OPEN_WAIT", () -> "1m");
         registry.add("GATEWAY_CIRCUIT_BREAKER_HALF_OPEN_CALLS", () -> "1");
     }
 
@@ -62,8 +64,7 @@ class GatewayCircuitBreakerRecoveryIntegrationTest {
     }
 
     @Test
-    void opensOnRepeatedUpstreamServerErrorsAndClosesAfterSuccessfulHalfOpenProbe()
-            throws InterruptedException {
+    void opensOnRepeatedUpstreamServerErrorsAndClosesAfterSuccessfulHalfOpenProbe() {
         request().expectStatus().isEqualTo(HttpStatus.INTERNAL_SERVER_ERROR);
         request().expectStatus().isEqualTo(HttpStatus.INTERNAL_SERVER_ERROR);
 
@@ -78,11 +79,19 @@ class GatewayCircuitBreakerRecoveryIntegrationTest {
                 .jsonPath("$.errorCode").isEqualTo("UPSTREAM_UNAVAILABLE");
 
         API_UPSTREAM.setResponseStatus(200);
-        Thread.sleep(1_200);
+        circuitBreaker.transitionToHalfOpenState();
+
+        org.assertj.core.api.Assertions.assertThat(circuitBreaker.getState())
+                .as("the recovered upstream should be probed in HALF_OPEN state")
+                .isEqualTo(CircuitBreaker.State.HALF_OPEN);
 
         request()
                 .expectStatus().isOk()
                 .expectHeader().valueEquals("X-Stub-Upstream", "api");
+
+        org.assertj.core.api.Assertions.assertThat(circuitBreaker.getState())
+                .as("a successful half-open probe should close the circuit")
+                .isEqualTo(CircuitBreaker.State.CLOSED);
 
         request()
                 .expectStatus().isOk()
