@@ -1,190 +1,98 @@
-# EMS API Gateway
+# EMS Gateway
 
-A reactive API gateway for the Employee Management System ecosystem, built with **Java 21, Spring Boot, Spring Cloud Gateway, Spring Security, and Keycloak**.
-
-The gateway provides a browser-facing entry point, routes requests to application services, and validates Keycloak-issued JWT access tokens before protected API traffic reaches the backend.
-
-> **Important:** The checked-in Docker Compose environment is for local development. It starts stub upstream services and a development Keycloak realm; it is not a production deployment configuration.
-
-## Overview
-
-The local Compose setup includes the gateway, Keycloak with a PostgreSQL database, and lightweight HTTP stub services for the EMS API, finance application, and frontend. The stubs allow routing to be exercised before connecting real applications.
-
-## Responsibilities
-
-- Route incoming requests to configured upstream services.
-- Validate bearer JWTs using Keycloak's issuer and JWK set.
-- Enforce the expected token audience (`ems-api`).
-- Convert Keycloak realm roles into Spring Security authorities.
-- Apply CORS rules and deduplicate CORS response headers.
-- Add correlation identifiers and log request metadata.
-- Expose health and info endpoints through Actuator.
+A Spring Cloud Gateway (WebFlux) edge service for routing browser and API traffic to the Employee Management System and configured upstream applications. It centralizes Keycloak JWT validation, CORS policy, request limits, rate limiting, resilience controls, correlation IDs and operational telemetry.
 
 ## Architecture
 
 ```mermaid
 flowchart TD
-    B[Browser / React Client] --> KC[Keycloak Login]
-    KC -->|Access token| B
-    B -->|Bearer JWT| GW[Spring Cloud Gateway]
-    GW --> VAL[JWT Signature, Issuer and Audience Validation]
-    VAL --> ROUTE{Route by path}
-    ROUTE -->|/api/**| EMS[EMS Backend]
-    ROUTE -->|/finance/**| FIN[Finance Application]
-    ROUTE -->|/**| FE[Frontend]
-    GW -.-> OBS[Correlation ID and Request Logging]
-    GW --> HEALTH[Actuator Health]
+    CLIENT[Browser / API client] --> GW[EMS Gateway :9000]
+    KC[Keycloak issuer + JWKS] -->|JWT validation| GW
+    GW -->|/api/** · configured EMS_API_URL| EMS[EMS Spring Boot API]
+    GW -->|/finance/** · configured FINANCE_URL| FIN[Configured Finance upstream]
+    GW -->|/** · configured FRONTEND_URL| UI[React frontend]
+    GW --> REDIS[(Redis rate-limit state)]
+    GW --> METRICS[Prometheus / Actuator]
+    GW --> TRACE[OTLP tracing]
+    GW --> SENTRY[Optional Sentry reporting]
 ```
 
-### Authentication flow
+The upstream routes use explicitly configured origins. Eureka-based service discovery and multi-instance load balancing are not enabled; circuit breakers and bulkheads do not provide service discovery.
 
-```mermaid
-sequenceDiagram
-    actor User
-    participant Browser
-    participant Keycloak
-    participant Gateway
-    participant API as EMS API
-    User->>Browser: Open application
-    Browser->>Keycloak: Authenticate using OIDC
-    Keycloak-->>Browser: Signed access token
-    Browser->>Gateway: Request with bearer token
-    Gateway->>Gateway: Validate signature, issuer and audience
-    alt Token valid
-        Gateway->>API: Forward request
-        API-->>Gateway: API response
-        Gateway-->>Browser: Response
-    else Token invalid
-        Gateway-->>Browser: 401 Unauthorized
-    end
-```
+## Routes
 
-## Routing
-
-Routes are configured in `src/main/resources/application.yaml`.
-
-| Incoming path | Upstream | Behavior |
+| Gateway path | Upstream | Behavior |
 | --- | --- | --- |
-| `/api/**` | `EMS_API_URL` | Forward path unchanged |
-| `/finance/**` | `FINANCE_URL` | Remove first path segment using `StripPrefix=1` |
-| `/**` | `FRONTEND_URL` | Catch-all frontend route with lower precedence |
+| `/api/**` | `EMS_API_URL` | Authenticated EMS API traffic, circuit breaker, concurrency bulkhead, Redis rate limiter and request-size limit. |
+| `/finance/**` | `FINANCE_URL` | Authenticated upstream traffic; strips the `/finance` prefix and applies independent resilience, rate and body-size limits. |
+| `/**` | `FRONTEND_URL` | Frontend fallback route. |
 
-The default local Compose setup points these routes to stub containers. Override the upstream URLs to connect real services.
+The gateway does not store application or financial records. Downstream services remain authoritative for domain authorization and data access.
 
-## Technology stack
+## Finance integration status
 
-| Area | Technology |
-| --- | --- |
-| Language | Java 21 |
-| Framework | Spring Boot 4.1.0 |
-| Gateway | Spring Cloud Gateway Server WebFlux |
-| Security | Spring Security OAuth2 Resource Server |
-| Identity provider | Keycloak 26.8 |
-| Operations | Spring Boot Actuator |
-| Build / containers | Maven Wrapper, Docker, Docker Compose |
-| Tests | Spring Boot Test, Spring Security Test |
+The `/finance/**` route is a configurable proxy route, not proof that the Student Finance Manager is currently an API-compatible upstream.
 
-## Getting started
+The Student Finance Manager is a Laravel application whose protected pages currently use Laravel session authentication. The gateway's Finance route requires a Keycloak bearer token and forwards the request after stripping the `/finance` prefix. Those authentication and routing contracts are not interchangeable.
 
-### Prerequisites
+**Do not point `FINANCE_URL` at the current Student Finance Manager deployment and assume Finance API integration is complete.** A production integration needs an explicitly designed API boundary and compatible authentication (or a separately secured adapter). Until that exists, keep the Finance upstream unset or point it only at a service that implements the expected contract. Do not weaken the gateway's Finance authentication to make the session-based application appear compatible.
 
-- Git
-- Docker Engine and Docker Compose plugin
-- Java 21 (only required when running outside Docker)
+## Security boundary
 
-### 1. Clone
+- Validates Keycloak access tokens using the configured issuer, JWK set and the `ems-api` audience.
+- Converts configured Keycloak roles to Spring Security authorities.
+- Requires bearer authentication for `/api/**` and `/finance/**`; CORS preflight requests are permitted.
+- Uses configured browser origins; credentials are not enabled in the gateway CORS policy.
+- Does not trust client-supplied `X-Forwarded-For` as the rate-limit identity.
+- Uses structured error responses with a correlation `X-Request-Id`.
+- Keeps Sentry optional; request bodies and default PII are not attached by default.
+
+Frontend route guards are not a security boundary. Downstream services must independently enforce authorization for every protected operation.
+
+## Resilience and observability
+
+- Resilience4j circuit breakers for EMS and Finance upstream routes.
+- Non-blocking per-route concurrency bulkheads.
+- Redis-backed route rate limiting with principal-based keys for authenticated traffic.
+- Bounded request-body streaming and configured upstream connection/response timeouts.
+- Micrometer metrics, Prometheus endpoint, OTLP trace export and optional Sentry error reporting.
+- Production Actuator exposure is restricted; follow the deployment guide before publishing management endpoints.
+
+## Local development
+
+The Compose stack is a development-only environment. It uses stub upstreams, a development Keycloak realm and local defaults; never deploy it unchanged.
 
 ```bash
-git clone https://github.com/robinmwaniki/ems-gateway.git
-cd ems-gateway
+docker compose up --build -d
+./mvnw clean verify
+docker compose down
 ```
 
-### 2. Start the local stack
+The local gateway listens on [http://localhost:9000](http://localhost:9000). Keycloak is exposed on port 8180. Redis is required for the rate-limiter path. The optional monitoring profile can be started separately:
 
 ```bash
-docker compose up --build
+docker compose --profile monitoring up --build -d
 ```
 
-The first startup builds the gateway image, starts the Keycloak database, imports the `ems` realm, and starts the stub upstream services.
+## Production deployment
 
-### 3. Local endpoints
+Use the production container profile and configure upstream, Keycloak, CORS and Redis values through the hosting provider's environment/secret manager.
 
-| Service | URL |
-| --- | --- |
-| Gateway | [http://localhost:9000](http://localhost:9000) |
-| Keycloak | [http://localhost:8180](http://localhost:8180) |
-| Gateway health | [http://localhost:9000/actuator/health](http://localhost:9000/actuator/health) |
+See:
+- [Production deployment and required environment](docs/PRODUCTION_DEPLOYMENT.md)
+- [Gateway integration and performance smoke tests](docs/GATEWAY_TESTING.md)
+- [Standard gateway error contract](docs/gateway-error-contract.md)
 
-Stop the stack with `docker compose down`. To reset the local Keycloak database and re-import the realm, run `docker compose down -v` followed by `docker compose up --build`. Removing volumes permanently deletes local Keycloak data.
+## Quality checks
 
-## Configuration
-
-The gateway reads environment variables; defaults in `application.yaml` target the local Compose setup.
-
-| Variable | Purpose |
-| --- | --- |
-| `GATEWAY_PORT` | Gateway port; defaults to 9000 |
-| `EMS_API_URL` | EMS backend upstream URL |
-| `FINANCE_URL` | Finance application upstream URL |
-| `FRONTEND_URL` | Frontend upstream URL |
-| `KEYCLOAK_ISSUER_URI` | Expected JWT issuer |
-| `KEYCLOAK_JWK_SET_URI` | Keycloak public signing-key endpoint |
-| `CORS_ALLOWED_ORIGINS` | Comma-separated allowed browser origins |
-
-Configure production values through the deployment platform's secret and configuration manager.
-
-## Authentication and authorization
-
-The gateway is an OAuth2 Resource Server. It validates JWT signatures using Keycloak's signing keys and checks the configured issuer and audience. The expected API audience is `ems-api`.
-
-The local realm defines these roles:
-
-| Role | Intended responsibility |
-| --- | --- |
-| `ADMIN` | Full EMS administrative access |
-| `HR_MANAGER` | Employee and department administration |
-| `EMPLOYEE` | Employee self-service |
-
-A role converter maps Keycloak realm roles into Spring Security authorities. The downstream API must still enforce authorization for its own resources; gateway validation alone is not sufficient.
-
-## Observability
-
-The project includes correlation-ID and request-logging filters, Actuator health/info endpoints, and graceful shutdown configuration. Avoid logging access tokens, passwords, or other sensitive request data.
-
-## Tests
-
-**macOS / Linux**
 ```bash
-./mvnw test
+./mvnw clean verify
 ```
 
-**Windows**
-```powershell
-.\mvnw.cmd test
-```
-
-Tests cover gateway routes, correlation-ID behavior, Keycloak role conversion, and security configuration.
-
-## Security notes
-
-- The Compose setup is strictly for local development.
-- The checked-in realm import contains development-only test accounts and credentials. Never reuse those credentials or deploy the realm file unchanged.
-- Replace development defaults with strong secrets outside local development.
-- Use HTTPS in deployed environments and restrict CORS to trusted frontend origins.
-- Use a production Keycloak realm with secure client settings and carefully managed users and roles.
-- Do not expose management endpoints publicly without access controls.
-- Keep downstream authorization enabled.
+The test suite uses local stub upstreams and a Redis service for deterministic gateway integration coverage. It does not require live EMS, Finance or Keycloak production services.
 
 ## Related repositories
 
-- [EMS Backend](https://github.com/robinmwaniki/employment-management-system)
-- [EMS Frontend](https://github.com/robinmwaniki/ems_frontend)
+- [EMS backend](https://github.com/robinmwaniki/employment-management-system)
+- [EMS frontend](https://github.com/robinmwaniki/ems_frontend)
 - [Student Finance Manager](https://github.com/robinmwaniki/Student-finance-manager)
-
-## License
-
-No license file is currently declared. Unless a license is added, standard copyright restrictions apply.
-
-## Maintainer
-
-**Robin Mwaniki** · [GitHub](https://github.com/robinmwaniki)
