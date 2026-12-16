@@ -8,6 +8,8 @@ import java.util.concurrent.TimeoutException;
 import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
 
 import io.netty.handler.timeout.ReadTimeoutException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpStatus;
@@ -26,6 +28,8 @@ import reactor.core.publisher.Mono;
 @Component
 @Order(Ordered.HIGHEST_PRECEDENCE)
 public class GatewayExceptionHandler implements WebExceptionHandler {
+
+    private static final Logger log = LoggerFactory.getLogger(GatewayExceptionHandler.class);
 
     private final GatewayErrorResponseWriter writer;
     private final GatewayExceptionReporter reporter;
@@ -80,6 +84,7 @@ public class GatewayExceptionHandler implements WebExceptionHandler {
             }
         }
 
+        log.error("Unhandled gateway failure type={}", failure.getClass().getName(), failure);
         report(cause);
         return writer.write(exchange, HttpStatus.INTERNAL_SERVER_ERROR,
                 "GATEWAY_ERROR", "An unexpected gateway error occurred.");
