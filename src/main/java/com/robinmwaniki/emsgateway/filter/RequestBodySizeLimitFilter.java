@@ -29,18 +29,15 @@ public class RequestBodySizeLimitFilter implements GlobalFilter, Ordered {
 
     private final GatewayErrorResponseWriter errors;
     private final long apiMaxBytes;
-    private final long financeMaxBytes;
 
     public RequestBodySizeLimitFilter(
             GatewayErrorResponseWriter errors,
-            @Value("${gateway.request-limits.api-max-bytes:10485760}") long apiMaxBytes,
-            @Value("${gateway.request-limits.finance-max-bytes:10485760}") long financeMaxBytes) {
-        if (apiMaxBytes < 1 || financeMaxBytes < 1) {
+            @Value("${gateway.request-limits.api-max-bytes:10485760}") long apiMaxBytes) {
+        if (apiMaxBytes < 1) {
             throw new IllegalArgumentException("Request body limits must be greater than zero");
         }
         this.errors = errors;
         this.apiMaxBytes = apiMaxBytes;
-        this.financeMaxBytes = financeMaxBytes;
     }
 
     @Override
@@ -80,9 +77,6 @@ public class RequestBodySizeLimitFilter implements GlobalFilter, Ordered {
     private long limitFor(String path) {
         if (path.equals("/api") || path.startsWith("/api/")) {
             return apiMaxBytes;
-        }
-        if (path.equals("/finance") || path.startsWith("/finance/")) {
-            return financeMaxBytes;
         }
         return -1;
     }

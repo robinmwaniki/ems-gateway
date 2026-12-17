@@ -9,7 +9,6 @@ services:
     environment:
       SPRING_PROFILES_ACTIVE: local
       EMS_API_URL: http://api-stub:80
-      FINANCE_URL: http://finance-stub:80
       FRONTEND_URL: http://frontend-stub:80
       SPRING_DATA_REDIS_HOST: redis
       SPRING_DATA_REDIS_PORT: 6379
@@ -18,8 +17,6 @@ services:
       KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/ems/protocol/openid-connect/certs
     depends_on:
       api-stub:
-        condition: service_started
-      finance-stub:
         condition: service_started
       frontend-stub:
         condition: service_started
@@ -40,9 +37,6 @@ services:
       retries: 20
 
   api-stub:
-    image: traefik/whoami:v1.11.0
-
-  finance-stub:
     image: traefik/whoami:v1.11.0
 
   frontend-stub:

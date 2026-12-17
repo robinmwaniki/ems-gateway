@@ -86,7 +86,6 @@ jobs:
           KEYCLOAK_ISSUER_URI: https://identity.example.test/realms/ems
           KEYCLOAK_JWK_SET_URI: https://identity.example.test/realms/ems/protocol/openid-connect/certs
           EMS_API_URL: http://127.0.0.1:8080
-          FINANCE_URL: http://127.0.0.1:8081
           FRONTEND_URL: http://127.0.0.1:5173
           CORS_ALLOWED_ORIGINS: https://app.example.test
         run: |
@@ -106,7 +105,6 @@ jobs:
             --env KEYCLOAK_ISSUER_URI \
             --env KEYCLOAK_JWK_SET_URI \
             --env EMS_API_URL \
-            --env FINANCE_URL \
             --env FRONTEND_URL \
             --env CORS_ALLOWED_ORIGINS \
             ems-gateway:ci

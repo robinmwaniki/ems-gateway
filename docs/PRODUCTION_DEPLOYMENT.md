@@ -13,7 +13,6 @@ Set these values in the hosting provider's environment/secret manager:
 | `SPRING_PROFILES_ACTIVE` | yes | Set to `prod` (the image default). |
 | `GATEWAY_PORT` | no | Internal listen port; defaults to `9000`. |
 | `EMS_API_URL` | yes | Reachable HTTPS origin for the Spring Boot EMS backend. |
-| `FINANCE_URL` | yes | Reachable HTTPS origin for the Finance upstream if the `/finance/**` route is retained. |
 | `FRONTEND_URL` | yes | Reachable HTTPS origin for the React frontend. |
 | `KEYCLOAK_ISSUER_URI` | yes | Exact HTTPS issuer URI that appears in issued access tokens. |
 | `KEYCLOAK_JWK_SET_URI` | yes | HTTPS JWK-set endpoint reachable from the gateway network. |
@@ -23,12 +22,8 @@ Set these values in the hosting provider's environment/secret manager:
 | `SPRING_DATA_REDIS_SSL_ENABLED` | recommended | Set to `true` when connecting to managed Redis over TLS. |
 | `GATEWAY_API_RATE_LIMIT_REPLENISH_RATE` | no | API tokens replenished per second; defaults to `10`. |
 | `GATEWAY_API_RATE_LIMIT_BURST_CAPACITY` | no | API burst capacity; defaults to `20`. |
-| `GATEWAY_FINANCE_RATE_LIMIT_REPLENISH_RATE` | no | Finance tokens replenished per second; defaults to `20`. |
-| `GATEWAY_FINANCE_RATE_LIMIT_BURST_CAPACITY` | no | Finance burst capacity; defaults to `40`. |
 | `EMS_API_MAX_CONCURRENT_REQUESTS` | no | Maximum active API upstream requests per gateway instance; defaults to `50`. |
-| `FINANCE_MAX_CONCURRENT_REQUESTS` | no | Maximum active Finance upstream requests per gateway instance; defaults to `25`. |
 | `EMS_API_MAX_REQUEST_BODY_BYTES` | no | Maximum streamed request body size for `/api/**`; defaults to 10 MiB. |
-| `FINANCE_MAX_REQUEST_BODY_BYTES` | no | Maximum streamed request body size for `/finance/**`; defaults to 10 MiB. |
 | `SERVER_FORWARD_HEADERS_STRATEGY` | no | Defaults to `none`. Set to `framework` only behind a trusted ingress that overwrites client-supplied forwarded headers. |
 | `SENTRY_DSN` | no | Optional Sentry project DSN. Leave unset or empty to disable event delivery. |
 | `SENTRY_ENVIRONMENT` | no | Sentry environment label; defaults to `local`. |
@@ -37,7 +32,7 @@ Set these values in the hosting provider's environment/secret manager:
 
 The gateway does not connect to PostgreSQL. Redis is required for distributed route rate limiting; provide a dedicated Redis instance reachable from every gateway replica. The gateway currently exports traces to an OTLP collector when configured. Logs are written to standard output; the platform should collect them.
 
-The gateway validates tokens against the Keycloak issuer, JWK set and the fixed `ems-api` audience. Redis-backed rate limiting uses the authenticated principal name for API requests and the direct socket peer IP for requests without an authenticated principal; client-supplied `X-Forwarded-For` is not used as an identity. API and finance rate, concurrency and request-body limits are independently configurable. The gateway rejects declared oversized bodies before forwarding and counts streamed/chunked body bytes without buffering the complete payload; requests above the configured limit receive a standardized `413 REQUEST_TOO_LARGE` response. The default body limit is 10 MiB per API/Finance request and can be raised independently when legitimate document uploads require it. The route bulkhead uses non-blocking permit acquisition and immediately returns a standardized `503 UPSTREAM_CAPACITY_EXCEEDED` response when a route reaches its concurrency cap; it does not queue or block request threads. The `ems.gateway.bulkhead.active`, `ems.gateway.bulkhead.capacity`, and `ems.gateway.bulkhead.rejected` Micrometer metrics expose active requests, configured capacity and rejected requests by low-cardinality route ID. Limits apply per gateway instance; size them against the total number of replicas and upstream capacity. Redis errors fail closed (the gateway does not silently bypass quotas), so configure Redis availability, TLS, credentials, connection limits and backups/HA according to the hosting provider. It does not need Keycloak administrator credentials. Keep Keycloak admin passwords, database credentials and signing keys in the identity provider's own secret manager; never copy them into the gateway environment.
+The gateway validates tokens against the Keycloak issuer, JWK set and the fixed `ems-api` audience. Redis-backed rate limiting uses the authenticated principal name for API requests and the direct socket peer IP for requests without an authenticated principal; client-supplied `X-Forwarded-For` is not used as an identity. API rate, concurrency and request-body limits are configurable. The `/finance/**` path is explicitly denied and has no configured upstream until a compatible API authentication contract is implemented. The gateway rejects declared oversized bodies before forwarding and counts streamed/chunked body bytes without buffering the complete payload; requests above the configured limit receive a standardized `413 REQUEST_TOO_LARGE` response. The default body limit is 10 MiB per API request and can be raised independently when legitimate document uploads require it. The route bulkhead uses non-blocking permit acquisition and immediately returns a standardized `503 UPSTREAM_CAPACITY_EXCEEDED` response when a route reaches its concurrency cap; it does not queue or block request threads. The `ems.gateway.bulkhead.active`, `ems.gateway.bulkhead.capacity`, and `ems.gateway.bulkhead.rejected` Micrometer metrics expose active requests, configured capacity and rejected requests by low-cardinality route ID. Limits apply per gateway instance; size them against the total number of replicas and upstream capacity. Redis errors fail closed (the gateway does not silently bypass quotas), so configure Redis availability, TLS, credentials, connection limits and backups/HA according to the hosting provider. It does not need Keycloak administrator credentials. Keep Keycloak admin passwords, database credentials and signing keys in the identity provider's own secret manager; never copy them into the gateway environment.
 
 ## Container build and local run
 
@@ -47,7 +42,6 @@ docker build --tag ems-gateway:local .
 docker run --rm --publish 9000:9000 \
   --env SPRING_PROFILES_ACTIVE=prod \
   --env EMS_API_URL=https://ems-api.example.com \
-  --env FINANCE_URL=https://finance.example.com \
   --env FRONTEND_URL=https://ems.example.com \
   --env KEYCLOAK_ISSUER_URI=https://identity.example.com/realms/ems \
   --env KEYCLOAK_JWK_SET_URI=https://identity.example.com/realms/ems/protocol/openid-connect/certs \

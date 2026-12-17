@@ -17,7 +17,7 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.reactive.server.WebTestClient;
 
 /**
- * Verifies that unreachable API and Finance upstreams become the stable 503
+ * Verifies that the unreachable API upstream becomes the stable 503
  * contract. Locally reserved-then-released ports make the failures deterministic
  * and avoid requiring external services.
  */
@@ -25,7 +25,6 @@ import org.springframework.test.web.reactive.server.WebTestClient;
 class GatewayConnectionFailureIntegrationTest {
 
     private static final int UNAVAILABLE_API_PORT = findUnusedPort();
-    private static final int UNAVAILABLE_FINANCE_PORT = findUnusedPort();
 
     @Autowired
     private ApplicationContext context;
@@ -35,7 +34,6 @@ class GatewayConnectionFailureIntegrationTest {
     @DynamicPropertySource
     static void upstreamProperties(DynamicPropertyRegistry registry) {
         registry.add("EMS_API_URL", () -> "http://127.0.0.1:" + UNAVAILABLE_API_PORT);
-        registry.add("FINANCE_URL", () -> "http://127.0.0.1:" + UNAVAILABLE_FINANCE_PORT);
     }
 
     @BeforeEach
@@ -49,12 +47,6 @@ class GatewayConnectionFailureIntegrationTest {
     @Test
     void convertsAnApiUpstreamConnectionFailureIntoTheStandardUnavailableContract() {
         assertUnavailable("/api/employees", "api-connection-failure-regression-123");
-    }
-
-    @Test
-    void convertsAFinanceUpstreamConnectionFailureIntoTheStandardUnavailableContract() {
-        assertUnavailable("/finance/reports/summary",
-                "finance-connection-failure-regression-123");
     }
 
     private void assertUnavailable(String path, String requestId) {

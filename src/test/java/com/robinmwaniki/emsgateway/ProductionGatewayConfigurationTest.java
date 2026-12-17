@@ -19,7 +19,6 @@ import org.springframework.test.context.TestPropertySource;
         "KEYCLOAK_ISSUER_URI=https://identity.example.test/realms/ems",
         "KEYCLOAK_JWK_SET_URI=https://identity.example.test/realms/ems/protocol/openid-connect/certs",
         "EMS_API_URL=https://api.example.test",
-        "FINANCE_URL=https://finance.example.test",
         "FRONTEND_URL=https://app.example.test",
         "CORS_ALLOWED_ORIGINS=https://app.example.test"
 })
@@ -29,14 +28,13 @@ class ProductionGatewayConfigurationTest {
     private RouteLocator routeLocator;
 
     @Test
-    void productionProfileUsesExplicitIndependentUpstreamOrigins() {
+    void productionProfileUsesOnlyExplicitSupportedUpstreamOrigins() {
         Map<String, String> upstreams = routeLocator.getRoutes()
                 .collectMap(Route::getId, route -> route.getUri().toString())
                 .block();
 
         assertThat(upstreams)
                 .containsEntry("ems-api", "https://api.example.test:443")
-                .containsEntry("finance", "https://finance.example.test:443")
                 .containsEntry("frontend", "https://app.example.test:443");
     }
 }

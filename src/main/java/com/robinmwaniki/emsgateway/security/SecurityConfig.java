@@ -32,11 +32,13 @@ public class SecurityConfig {
                                 errors.write(exchange, HttpStatus.FORBIDDEN,
                                         "FORBIDDEN", "You are not allowed to access this resource.")))
                 .authorizeExchange(exchanges -> exchanges
+                        // The current Finance application uses Laravel sessions, not the gateway JWT contract.
+                        .pathMatchers("/finance/**").denyAll()
                         .pathMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         // Prometheus contains operational data; require a valid bearer token.
                         .pathMatchers("/actuator/prometheus").authenticated()
                         .pathMatchers("/actuator/health/**", "/actuator/info").permitAll()
-                        .pathMatchers("/api/**", "/finance/**").authenticated()
+                        .pathMatchers("/api/**").authenticated()
                         .anyExchange().permitAll())
                 .oauth2ResourceServer(oauth2 -> oauth2
                         .authenticationEntryPoint((exchange, exception) ->

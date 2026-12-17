@@ -23,7 +23,6 @@ import org.springframework.test.web.reactive.server.WebTestClient;
 class GatewayStubUpstreamIntegrationTest {
 
     private static final StubUpstream API_UPSTREAM = StubUpstream.start("api");
-    private static final StubUpstream FINANCE_UPSTREAM = StubUpstream.start("finance");
 
     @Autowired
     private ApplicationContext context;
@@ -41,13 +40,11 @@ class GatewayStubUpstreamIntegrationTest {
     @DynamicPropertySource
     static void upstreamProperties(DynamicPropertyRegistry registry) {
         registry.add("EMS_API_URL", API_UPSTREAM::baseUrl);
-        registry.add("FINANCE_URL", FINANCE_UPSTREAM::baseUrl);
     }
 
     @AfterAll
     static void stopUpstreams() {
         API_UPSTREAM.close();
-        FINANCE_UPSTREAM.close();
     }
 
     @Test
@@ -64,15 +61,11 @@ class GatewayStubUpstreamIntegrationTest {
     }
 
     @Test
-    void financeRouteStripsOnlyItsGatewayPrefixAndPreservesTheQuery() {
+    void financeRouteIsBlockedEvenForAnAuthenticatedCaller() {
         webTestClient.mutateWith(mockJwt())
                 .get()
                 .uri("/finance/reports/summary?period=month")
                 .exchange()
-                .expectStatus().isOk()
-                .expectHeader().valueEquals("X-Stub-Upstream", "finance")
-                .expectHeader().valueEquals("X-Stub-Upstream-Uri", "/reports/summary?period=month")
-                .expectBody()
-                .jsonPath("$.upstream").isEqualTo("finance");
+                .expectStatus().isForbidden();
     }
 }
