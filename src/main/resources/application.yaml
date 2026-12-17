@@ -46,7 +46,8 @@ spring:
                 allowed-headers: Authorization,Content-Type,X-Request-Id,traceparent,tracestate
                 exposed-headers: X-Request-Id
                 allow-credentials: false
-                max-age: 3600          routes:
+                max-age: 3600
+          routes:
             - id: ems-api
               uri: ${EMS_API_URL:http://localhost:8080}
               predicates:
