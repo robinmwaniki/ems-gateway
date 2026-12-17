@@ -32,7 +32,6 @@ public class SecurityConfig {
                                 errors.write(exchange, HttpStatus.FORBIDDEN,
                                         "FORBIDDEN", "You are not allowed to access this resource.")))
                 .authorizeExchange(exchanges -> exchanges
-                        .pathMatchers("/finance/**").denyAll()
                         // The current Finance application uses Laravel sessions, not the gateway JWT contract.
                         .pathMatchers("/finance/**").denyAll()
                         .pathMatchers(HttpMethod.OPTIONS, "/**").permitAll()
