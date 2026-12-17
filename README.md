@@ -9,7 +9,6 @@ flowchart TD
     CLIENT[Browser / API client] --> GW[EMS Gateway :9000]
     KC[Keycloak issuer + JWKS] -->|JWT validation| GW
     GW -->|/api/** · configured EMS_API_URL| EMS[EMS Spring Boot API]
-    GW -->|/finance/** · configured FINANCE_URL| FIN[Configured Finance upstream]
     GW -->|/** · configured FRONTEND_URL| UI[React frontend]
     GW --> REDIS[(Redis rate-limit state)]
     GW --> METRICS[Prometheus / Actuator]
@@ -24,24 +23,19 @@ The upstream routes use explicitly configured origins. Eureka-based service disc
 | Gateway path | Upstream | Behavior |
 | --- | --- | --- |
 | `/api/**` | `EMS_API_URL` | Authenticated EMS API traffic, circuit breaker, concurrency bulkhead, Redis rate limiter and request-size limit. |
-| `/finance/**` | `FINANCE_URL` | Authenticated upstream traffic; strips the `/finance` prefix and applies independent resilience, rate and body-size limits. |
 | `/**` | `FRONTEND_URL` | Frontend fallback route. |
 
 The gateway does not store application or financial records. Downstream services remain authoritative for domain authorization and data access.
 
 ## Finance integration status
 
-The `/finance/**` route is a configurable proxy route, not proof that the Student Finance Manager is currently an API-compatible upstream.
-
-The Student Finance Manager is a Laravel application whose protected pages currently use Laravel session authentication. The gateway's Finance route requires a Keycloak bearer token and forwards the request after stripping the `/finance` prefix. Those authentication and routing contracts are not interchangeable.
-
-**Do not point `FINANCE_URL` at the current Student Finance Manager deployment and assume Finance API integration is complete.** A production integration needs an explicitly designed API boundary and compatible authentication (or a separately secured adapter). Until that exists, keep the Finance upstream unset or point it only at a service that implements the expected contract. Do not weaken the gateway's Finance authentication to make the session-based application appear compatible.
+The `/finance/**` path is deliberately blocked at the gateway. The current Student Finance Manager is a Laravel application using session authentication; it does not implement the gateway's Keycloak bearer-token API contract. Requests to `/finance/**` are denied even when a valid EMS Keycloak token is supplied. Do not add a Finance upstream until a separately designed, tested API authentication contract exists.
 
 ## Security boundary
 
 - Validates Keycloak access tokens using the configured issuer, JWK set and the `ems-api` audience.
 - Converts configured Keycloak roles to Spring Security authorities.
-- Requires bearer authentication for `/api/**` and `/finance/**`; CORS preflight requests are permitted.
+- Requires bearer authentication for `/api/**`; explicitly denies `/finance/**` until a compatible API authentication contract is implemented.
 - Uses configured browser origins; credentials are not enabled in the gateway CORS policy.
 - Does not trust client-supplied `X-Forwarded-For` as the rate-limit identity.
 - Uses structured error responses with a correlation `X-Request-Id`.
@@ -51,7 +45,7 @@ Frontend route guards are not a security boundary. Downstream services must inde
 
 ## Resilience and observability
 
-- Resilience4j circuit breakers for EMS and Finance upstream routes.
+- Resilience4j circuit breaker for the EMS API upstream.
 - Non-blocking per-route concurrency bulkheads.
 - Redis-backed route rate limiting with principal-based keys for authenticated traffic.
 - Bounded request-body streaming and configured upstream connection/response timeouts.
