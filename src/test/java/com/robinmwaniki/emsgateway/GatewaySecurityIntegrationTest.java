@@ -1,36 +1,26 @@
 package com.robinmwaniki.emsgateway;
 
 import static org.springframework.security.test.web.reactive.server.SecurityMockServerConfigurers.mockJwt;
-import static org.springframework.security.test.web.reactive.server.SecurityMockServerConfigurers.springSecurity;
 
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.reactive.AutoConfigureWebTestClient;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.context.ApplicationContext;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.test.web.reactive.server.WebTestClient;
 
 /**
- * Security-boundary regression tests. These exercise the real reactive filter
- * chain without requiring a live Keycloak server or downstream application.
+ * Security-boundary regression tests. These exercise the running reactive
+ * gateway, including its global CORS filter, without requiring Keycloak or
+ * downstream applications.
  */
-@SpringBootTest
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@AutoConfigureWebTestClient
 class GatewaySecurityIntegrationTest {
 
     @Autowired
-    private ApplicationContext context;
-
     private WebTestClient webTestClient;
-
-    @BeforeEach
-    void setUp() {
-        webTestClient = WebTestClient.bindToApplicationContext(context)
-                .apply(springSecurity())
-                .configureClient()
-                .build();
-    }
 
     @Test
     void apiRequestsRequireBearerAuthentication() {
