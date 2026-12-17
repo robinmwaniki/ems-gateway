@@ -36,7 +36,8 @@ public class SecurityConfig {
                         // Prometheus contains operational data; require a valid bearer token.
                         .pathMatchers("/actuator/prometheus").authenticated()
                         .pathMatchers("/actuator/health/**", "/actuator/info").permitAll()
-                        .pathMatchers("/api/**", "/finance/**").authenticated()
+                        .pathMatchers("/finance/**").denyAll()
+                        .pathMatchers("/api/**").authenticated()
                         .anyExchange().permitAll())
                 .oauth2ResourceServer(oauth2 -> oauth2
                         .authenticationEntryPoint((exchange, exception) ->
