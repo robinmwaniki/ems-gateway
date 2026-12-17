@@ -43,6 +43,12 @@ class GatewayRoutesTest {
                 .filter(route -> route.getId().equals("ems-api"))
                 .findFirst()
                 .orElseThrow();
+
+        assertThat(api.getFilters())
+                .anySatisfy(filter -> {
+                    assertThat(filter.getName()).isEqualTo("CircuitBreaker");
+                    assertThat(filter.getArgs().get("name")).isEqualTo("emsApiCircuitBreaker");
+                });
     }
 
     @Test
