@@ -3,7 +3,7 @@
 ## CI test strategy
 
 The normal CI suite is intentionally deterministic and does not depend on live
-Keycloak, EMS API, Finance API, or production infrastructure. Gateway proxy
+Keycloak, EMS API, or production infrastructure. Gateway proxy
 integration tests use loopback stub upstreams. JWT validation tests use a local
 ephemeral JWKS endpoint and a generated RSA test key. Redis is provided by the
 CI service because rate limiting is part of the gateway request path.
@@ -35,10 +35,11 @@ versioned workload profile.
 
 ## Production route capacities
 
-The API and Finance route capacities are configurable independently:
+The active API route capacity is configurable:
 
 - `EMS_API_MAX_CONCURRENT_REQUESTS` (default 50)
-- `FINANCE_MAX_CONCURRENT_REQUESTS` (default 25)
+
+The `/finance/**` path is denied and has no upstream route until the Finance application's authentication contract is compatible with the gateway.
 
 These limits apply per gateway instance. Capacity planning for multiple
 instances must account for aggregate upstream concurrency across all instances.
