@@ -1,5 +1,7 @@
 package com.robinmwaniki.emsgateway;
 
+import static org.springframework.security.test.web.reactive.server.SecurityMockServerConfigurers.mockJwt;
+
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webtestclient.autoconfigure.AutoConfigureWebTestClient;
@@ -28,11 +30,20 @@ class GatewaySecurityIntegrationTest {
     }
 
     @Test
-    void financeRequestsRequireBearerAuthentication() {
+    void financeRequestsAreBlockedUntilACompatibleAuthenticationContractExists() {
         webTestClient.get()
                 .uri("/finance/reports/summary")
                 .exchange()
-                .expectStatus().isUnauthorized();
+                .expectStatus().isForbidden();
+    }
+
+    @Test
+    void validKeycloakTokenStillCannotAccessTheUnintegratedFinanceRoute() {
+        webTestClient.mutateWith(mockJwt())
+                .get()
+                .uri("/finance/reports/summary")
+                .exchange()
+                .expectStatus().isForbidden();
     }
 
     @Test
@@ -58,18 +69,6 @@ class GatewaySecurityIntegrationTest {
     void corsPreflightForApiIsPermittedWithoutBearerToken() {
         webTestClient.method(HttpMethod.OPTIONS)
                 .uri("/api/employees")
-                .header(HttpHeaders.ORIGIN, "http://localhost:5173")
-                .header(HttpHeaders.ACCESS_CONTROL_REQUEST_METHOD, "GET")
-                .exchange()
-                .expectStatus().isOk()
-                .expectHeader().valueEquals(HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN,
-                        "http://localhost:5173");
-    }
-
-    @Test
-    void corsPreflightForFinanceIsPermittedWithoutBearerToken() {
-        webTestClient.method(HttpMethod.OPTIONS)
-                .uri("/finance/reports/summary")
                 .header(HttpHeaders.ORIGIN, "http://localhost:5173")
                 .header(HttpHeaders.ACCESS_CONTROL_REQUEST_METHOD, "GET")
                 .exchange()
