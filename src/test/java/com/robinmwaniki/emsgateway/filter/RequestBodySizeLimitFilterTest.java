@@ -24,7 +24,7 @@ class RequestBodySizeLimitFilterTest {
     @BeforeEach
     void setUp() {
         filter = new RequestBodySizeLimitFilter(
-                new GatewayErrorResponseWriter(JsonMapper.builder().build()), 4, 4);
+                new GatewayErrorResponseWriter(JsonMapper.builder().build()), 4);
     }
 
     @Test
@@ -65,7 +65,7 @@ class RequestBodySizeLimitFilterTest {
         DefaultDataBufferFactory factory = new DefaultDataBufferFactory();
         Flux<DataBuffer> body = Flux.just(factory.wrap(new byte[] {1, 2, 3, 4}));
         MockServerWebExchange exchange = MockServerWebExchange.from(
-                MockServerHttpRequest.post("http://localhost/finance/transactions").body(body));
+                MockServerHttpRequest.post("http://localhost/api/transactions").body(body));
 
         filter.filter(exchange, forwarded -> forwarded.getRequest().getBody().then()).block();
 
