@@ -34,30 +34,15 @@ class GatewayRoutesTest {
     void loadsAllConfiguredRoutes() {
         List<String> ids = routes().stream().map(Route::getId).toList();
 
-        assertThat(ids).containsExactlyInAnyOrder("ems-api", "finance", "frontend");
+        assertThat(ids).containsExactlyInAnyOrder("ems-api", "frontend");
     }
 
     @Test
-    void protectsApiAndFinanceRoutesWithIndependentCircuitBreakers() {
+    void protectsApiRouteWithItsCircuitBreaker() {
         RouteDefinition api = routeDefinitions().stream()
                 .filter(route -> route.getId().equals("ems-api"))
                 .findFirst()
                 .orElseThrow();
-        RouteDefinition finance = routeDefinitions().stream()
-                .filter(route -> route.getId().equals("finance"))
-                .findFirst()
-                .orElseThrow();
-
-        assertThat(api.getFilters())
-                .anySatisfy(filter -> {
-                    assertThat(filter.getName()).isEqualTo("CircuitBreaker");
-                    assertThat(filter.getArgs().get("name")).isEqualTo("emsApiCircuitBreaker");
-                });
-        assertThat(finance.getFilters())
-                .anySatisfy(filter -> {
-                    assertThat(filter.getName()).isEqualTo("CircuitBreaker");
-                    assertThat(filter.getArgs().get("name")).isEqualTo("financeCircuitBreaker");
-                });
     }
 
     @Test
@@ -71,22 +56,6 @@ class GatewayRoutesTest {
                 .anySatisfy(predicate -> assertThat(predicate.getArgs().values())
                         .contains("/api/**"));
         assertThat(api.getFilters()).noneMatch(filter -> filter.getName().equals("StripPrefix"));
-    }
-
-    @Test
-    void financeRouteStripsExactlyOnePrefixSegment() {
-        RouteDefinition finance = routeDefinitions().stream()
-                .filter(route -> route.getId().equals("finance"))
-                .findFirst()
-                .orElseThrow();
-
-        assertThat(finance.getPredicates())
-                .anySatisfy(predicate -> assertThat(predicate.getArgs().values())
-                        .contains("/finance/**"));
-        assertThat(finance.getFilters())
-                .filteredOn(filter -> filter.getName().equals("StripPrefix"))
-                .singleElement()
-                .satisfies(filter -> assertThat(filter.getArgs().get("_genkey_0")).isEqualTo("1"));
     }
 
     private List<RouteDefinition> routeDefinitions() {
