@@ -99,6 +99,17 @@ class JwtValidationIntegrationTest {
     }
 
     @Test
+    void rejectsTokenUsingHmacAlgorithmOtherThanHs256() throws Exception {
+        webTestClient.get()
+                .uri("/api/employees")
+                .headers(headers -> headers.setBearerAuth(
+                        bearerToken(ISSUER, AUDIENCE, "wrong-algorithm",
+                                Instant.now().plusSeconds(300), JWSAlgorithm.HS384, SIGNING_KEY)))
+                .exchange()
+                .expectStatus().isUnauthorized();
+    }
+
+    @Test
     void rejectsTokenSignedByAnUntrustedKey() throws Exception {
         byte[] otherKey = "different-test-key-with-at-least-32-bytes".getBytes(StandardCharsets.UTF_8);
         webTestClient.get()
@@ -188,6 +199,16 @@ class JwtValidationIntegrationTest {
             String subject,
             Instant expiresAt,
             byte[] signingKey) throws Exception {
+        return bearerToken(issuer, audience, subject, expiresAt, JWSAlgorithm.HS256, signingKey);
+    }
+
+    private static String bearerToken(
+            String issuer,
+            String audience,
+            String subject,
+            Instant expiresAt,
+            JWSAlgorithm algorithm,
+            byte[] signingKey) throws Exception {
 
         Instant now = Instant.now();
         JWTClaimsSet.Builder claims = new JWTClaimsSet.Builder()
@@ -203,7 +224,7 @@ class JwtValidationIntegrationTest {
         }
 
         SignedJWT signed = new SignedJWT(
-                new JWSHeader.Builder(JWSAlgorithm.HS256).build(),
+                new JWSHeader.Builder(algorithm).build(),
                 claims.build());
         signed.sign(new MACSigner(signingKey));
         return signed.serialize();
