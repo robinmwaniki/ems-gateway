@@ -123,7 +123,7 @@ spring:
 ems:
   security:
     jwt:
-      secret: ${JWT_SECRET}
+      secret: ${JWT_SECRET:MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWYwMTIzNDU2Nzg5YWJjZGVm}
       issuer: ${JWT_ISSUER:employee-management-system}
       audience: ${JWT_AUDIENCE:ems-api}
 
