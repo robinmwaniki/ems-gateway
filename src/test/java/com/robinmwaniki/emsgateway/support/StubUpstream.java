@@ -55,7 +55,7 @@ public final class StubUpstream implements AutoCloseable {
 
                     return request.receive().aggregate().asString().defaultIfEmpty("")
                             .then(upstreamResponse
-                                    .sendString(Mono.just("{\\"upstream\\":\\"" + name + "\\"}"))
+                                    .sendString(Mono.just("{\"upstream\":\"" + name + "\"}"))
                                     .then());
                 })
                 .bindNow();
