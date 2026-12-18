@@ -1,12 +1,11 @@
 # EMS Gateway
 
-A Spring Cloud Gateway (WebFlux) edge service for routing browser and API traffic to the Employee Management System and configured upstream applications. It centralizes Keycloak JWT validation, CORS policy, request limits, rate limiting, resilience controls, correlation IDs and operational telemetry.
+A Spring Cloud Gateway (WebFlux) edge service for routing browser and API traffic to the Employee Management System and configured upstream applications. It validates the EMS backend's HS256 bearer-token contract and centralizes CORS policy, request limits, rate limiting, resilience controls, correlation IDs and operational telemetry.
 
 ## Architecture
 
 ```mermaid
 flowchart TD
-    CLIENT[Browser / API client] --> GW[EMS Gateway :9000]
     KC[Keycloak issuer + JWKS] -->|JWT validation| GW
     GW -->|/api/** · configured EMS_API_URL| EMS[EMS Spring Boot API]
     GW -->|/finance/** · configured FINANCE_URL| FIN[Configured Finance upstream]
@@ -33,14 +32,15 @@ The gateway does not store application or financial records. Downstream services
 
 The `/finance/**` route is a configurable proxy route, not proof that the Student Finance Manager is currently an API-compatible upstream.
 
-The Student Finance Manager is a Laravel application whose protected pages currently use Laravel session authentication. The gateway's Finance route requires a Keycloak bearer token and forwards the request after stripping the `/finance` prefix. Those authentication and routing contracts are not interchangeable.
+The Student Finance Manager is a Laravel application whose protected pages currently use Laravel session authentication. The gateway's Finance route requires an EMS-issued HS256 bearer token and forwards the request after stripping the `/finance` prefix. Those authentication and routing contracts are not interchangeable.
 
 **Do not point `FINANCE_URL` at the current Student Finance Manager deployment and assume Finance API integration is complete.** A production integration needs an explicitly designed API boundary and compatible authentication (or a separately secured adapter). Until that exists, keep the Finance upstream unset or point it only at a service that implements the expected contract. Do not weaken the gateway's Finance authentication to make the session-based application appear compatible.
 
 ## Security boundary
 
-- Validates Keycloak access tokens using the configured issuer, JWK set and the `ems-api` audience.
-- Converts configured Keycloak roles to Spring Security authorities.
+- Validates backend-issued HS256 tokens using the `employee-management-system` issuer, `ems-api` audience, expiry and required subject.
+- Maps the signed top-level `roles` and `permissions` claims for gateway identity/rate limiting; the backend independently reloads current permissions and account state from PostgreSQL.
+- Forwards the original bearer token for backend revalidation. It strips client-supplied identity headers such as `X-Authenticated-User`, `X-Authenticated-Roles`, `X-Auth-Request-*` and `X-Forwarded-User` from protected upstream requests.
 - Requires bearer authentication for `/api/**` and `/finance/**`; CORS preflight requests are permitted.
 - Uses configured browser origins; credentials are not enabled in the gateway CORS policy.
 - Does not trust client-supplied `X-Forwarded-For` as the rate-limit identity.
@@ -60,7 +60,7 @@ Frontend route guards are not a security boundary. Downstream services must inde
 
 ## Local development
 
-The Compose stack is a development-only environment. It uses stub upstreams, a development Keycloak realm and local defaults; never deploy it unchanged.
+The Compose stack is a development-only environment. It uses stub upstreams and a local-only shared HMAC secret; never deploy it unchanged.
 
 ```bash
 docker compose up --build -d
@@ -68,7 +68,7 @@ docker compose up --build -d
 docker compose down
 ```
 
-The local gateway listens on [http://localhost:9000](http://localhost:9000). Keycloak is exposed on port 8180. Redis is required for the rate-limiter path. The optional monitoring profile can be started separately:
+The local gateway listens on [http://localhost:9000](http://localhost:9000). Generate a Base64 key with `openssl rand -base64 48` and export it as `JWT_SECRET`; use the same value in the backend and gateway. The issuer and audience default to `employee-management-system` and `ems-api`. Redis is required for the rate-limiter path. The optional monitoring profile can be started separately:
 
 ```bash
 docker compose --profile monitoring up --build -d
@@ -76,7 +76,7 @@ docker compose --profile monitoring up --build -d
 
 ## Production deployment
 
-Use the production container profile and configure upstream, Keycloak, CORS and Redis values through the hosting provider's environment/secret manager.
+Use the production container profile and configure upstreams, the shared backend `JWT_SECRET`, issuer/audience, CORS and Redis values through the hosting provider's environment/secret manager. Rotate the shared HMAC key only through a coordinated backend/gateway release.
 
 See:
 - [Production deployment and required environment](docs/PRODUCTION_DEPLOYMENT.md)
