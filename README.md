@@ -6,8 +6,10 @@ A Spring Cloud Gateway (WebFlux) edge service for routing browser and API traffi
 
 ```mermaid
 flowchart TD
-    KC[Keycloak issuer + JWKS] -->|JWT validation| GW
-    GW -->|/api/** · configured EMS_API_URL| EMS[EMS Spring Boot API]
+    CLIENT[Browser / API client] -->|Login| EMS[EMS Spring Boot API / token issuer]
+    EMS -->|HS256 access token| CLIENT
+    CLIENT -->|Bearer token| GW[EMS Gateway :9000]
+    GW -->|Original bearer token /api/**| EMS
     GW -->|/finance/** · configured FINANCE_URL| FIN[Configured Finance upstream]
     GW -->|/** · configured FRONTEND_URL| UI[React frontend]
     GW --> REDIS[(Redis rate-limit state)]
