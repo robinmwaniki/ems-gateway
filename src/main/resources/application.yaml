@@ -26,9 +26,13 @@ spring:
     oauth2:
       resourceserver:
         jwt:
-          issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8180/realms/ems}
-          jwk-set-uri: ${KEYCLOAK_JWK_SET_URI:http://localhost:8180/realms/ems/protocol/openid-connect/certs}
-          audiences: ems-api
+          secret-key: ${JWT_SECRET}
+  ems:
+    security:
+      jwt:
+        secret: ${JWT_SECRET}
+        issuer: ${JWT_ISSUER:employee-management-system}
+        audience: ${JWT_AUDIENCE:ems-api}
   cloud:
     gateway:
       server:
@@ -61,6 +65,15 @@ spring:
               predicates:
                 - Path=/api/**
               filters:
+                - RemoveRequestHeader=X-Authenticated-User
+                - RemoveRequestHeader=X-Authenticated-Roles
+                - RemoveRequestHeader=X-Authenticated-Permissions
+                - RemoveRequestHeader=X-Auth-Request-User
+                - RemoveRequestHeader=X-Auth-Request-Email
+                - RemoveRequestHeader=X-Auth-Request-Groups
+                - RemoveRequestHeader=X-Forwarded-User
+                - RemoveRequestHeader=X-Forwarded-Email
+                - RemoveRequestHeader=X-Forwarded-Roles
                 - name: CircuitBreaker
                   args:
                     name: emsApiCircuitBreaker
