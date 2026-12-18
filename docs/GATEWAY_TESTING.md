@@ -2,11 +2,13 @@
 
 ## CI test strategy
 
-The normal CI suite is intentionally deterministic and does not depend on live
-Keycloak, EMS API, Finance API, or production infrastructure. Gateway proxy
-integration tests use loopback stub upstreams. JWT validation tests use a local
-ephemeral JWKS endpoint and a generated RSA test key. Redis is provided by the
-CI service because rate limiting is part of the gateway request path.
+The normal CI suite is intentionally deterministic and does not depend on a
+live identity provider, EMS API, Finance API, or production infrastructure.
+Gateway proxy integration tests use loopback stub upstreams. JWT validation
+tests use a fixed test-only HMAC key and exercise the same HS256 issuer,
+audience, subject and expiry contract issued by the EMS backend. Redis is
+provided by the CI service because rate limiting is part of the gateway request
+path.
 
 ## Bounded-concurrency smoke test
 
