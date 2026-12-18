@@ -81,6 +81,24 @@ class JwtValidationIntegrationTest {
     }
 
     @Test
+    void stripsClientSuppliedIdentityHeadersAndForwardsOriginalBearerToken() throws Exception {
+        webTestClient.get()
+                .uri("/api/employees")
+                .headers(headers -> {
+                    headers.setBearerAuth(bearerToken(
+                            ISSUER, AUDIENCE, "trusted-token-subject",
+                            Instant.now().plusSeconds(300), SIGNING_KEY));
+                    headers.add("X-Authenticated-User", "forged-admin");
+                    headers.add("X-Forwarded-User", "forged-admin");
+                })
+                .exchange()
+                .expectStatus().isOk()
+                .expectHeader().valueEquals("X-Stub-Authorization-Present", "true")
+                .expectHeader().doesNotExist("X-Stub-Authenticated-User")
+                .expectHeader().doesNotExist("X-Stub-Forwarded-User");
+    }
+
+    @Test
     void rejectsTokenSignedByAnUntrustedKey() throws Exception {
         byte[] otherKey = "different-test-key-with-at-least-32-bytes".getBytes(StandardCharsets.UTF_8);
         webTestClient.get()
