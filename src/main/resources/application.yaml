@@ -22,17 +22,6 @@ spring:
     name: ems-gateway
   lifecycle:
     timeout-per-shutdown-phase: 20s
-  security:
-    oauth2:
-      resourceserver:
-        jwt:
-          secret-key: ${JWT_SECRET}
-  ems:
-    security:
-      jwt:
-        secret: ${JWT_SECRET}
-        issuer: ${JWT_ISSUER:employee-management-system}
-        audience: ${JWT_AUDIENCE:ems-api}
   cloud:
     gateway:
       server:
@@ -97,6 +86,15 @@ spring:
               predicates:
                 - Path=/finance/**
               filters:
+                - RemoveRequestHeader=X-Authenticated-User
+                - RemoveRequestHeader=X-Authenticated-Roles
+                - RemoveRequestHeader=X-Authenticated-Permissions
+                - RemoveRequestHeader=X-Auth-Request-User
+                - RemoveRequestHeader=X-Auth-Request-Email
+                - RemoveRequestHeader=X-Auth-Request-Groups
+                - RemoveRequestHeader=X-Forwarded-User
+                - RemoveRequestHeader=X-Forwarded-Email
+                - RemoveRequestHeader=X-Forwarded-Roles
                 - name: CircuitBreaker
                   args:
                     name: financeCircuitBreaker
@@ -121,6 +119,13 @@ spring:
               order: 1000
               predicates:
                 - Path=/**
+
+ems:
+  security:
+    jwt:
+      secret: ${JWT_SECRET}
+      issuer: ${JWT_ISSUER:employee-management-system}
+      audience: ${JWT_AUDIENCE:ems-api}
 
 management:
   endpoints:
