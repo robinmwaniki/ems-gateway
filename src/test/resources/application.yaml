@@ -1,6 +1,6 @@
 ems:
   security:
     jwt:
-      secret: MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=
+      secret: MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWYwMTIzNDU2Nzg5YWJjZGVm
       issuer: employee-management-system
       audience: ems-api
