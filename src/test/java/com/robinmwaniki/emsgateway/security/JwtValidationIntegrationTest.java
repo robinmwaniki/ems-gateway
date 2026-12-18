@@ -34,7 +34,7 @@ class JwtValidationIntegrationTest {
     private static final String ISSUER = "employee-management-system";
     private static final String AUDIENCE = "ems-api";
     private static final String TEST_SECRET =
-            "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=";
+            "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWYwMTIzNDU2Nzg5YWJjZGVm";
     private static final byte[] SIGNING_KEY = Base64.getDecoder().decode(TEST_SECRET);
     private static final StubUpstream API_UPSTREAM = StubUpstream.start("api");
     private static final StubUpstream FINANCE_UPSTREAM = StubUpstream.start("finance");
