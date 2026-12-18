@@ -89,12 +89,16 @@ class JwtValidationIntegrationTest {
                             Instant.now().plusSeconds(300), SIGNING_KEY));
                     headers.add("X-Authenticated-User", "forged-admin");
                     headers.add("X-Forwarded-User", "forged-admin");
+                    headers.add("X-User-Role", "ROLE_ADMIN");
+                    headers.add("Remote-User", "forged-admin");
                 })
                 .exchange()
                 .expectStatus().isOk()
                 .expectHeader().valueEquals("X-Stub-Authorization-Present", "true")
                 .expectHeader().doesNotExist("X-Stub-Authenticated-User")
-                .expectHeader().doesNotExist("X-Stub-Forwarded-User");
+                .expectHeader().doesNotExist("X-Stub-Forwarded-User")
+                .expectHeader().doesNotExist("X-Stub-User-Role")
+                .expectHeader().doesNotExist("X-Stub-Remote-User");
     }
 
     @Test
