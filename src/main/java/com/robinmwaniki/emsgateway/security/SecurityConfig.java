@@ -53,7 +53,7 @@ public class SecurityConfig {
     private ReactiveJwtAuthenticationConverter jwtAuthenticationConverter() {
         ReactiveJwtAuthenticationConverter converter = new ReactiveJwtAuthenticationConverter();
         converter.setJwtGrantedAuthoritiesConverter(
-                jwt -> Flux.fromIterable(KeycloakRoleConverter.extractRoles(jwt)));
+                jwt -> Flux.fromIterable(BackendJwtAuthorityConverter.extractAuthorities(jwt)));
         return converter;
     }
 }
