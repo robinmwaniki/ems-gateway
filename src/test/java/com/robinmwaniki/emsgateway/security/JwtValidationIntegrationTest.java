@@ -198,7 +198,7 @@ class JwtValidationIntegrationTest {
             String audience,
             String subject,
             Instant expiresAt,
-            byte[] signingKey) throws Exception {
+            byte[] signingKey) {
         return bearerToken(issuer, audience, subject, expiresAt, JWSAlgorithm.HS256, signingKey);
     }
 
@@ -208,25 +208,28 @@ class JwtValidationIntegrationTest {
             String subject,
             Instant expiresAt,
             JWSAlgorithm algorithm,
-            byte[] signingKey) throws Exception {
+            byte[] signingKey) {
+        try {
+            Instant now = Instant.now();
+            JWTClaimsSet.Builder claims = new JWTClaimsSet.Builder()
+                    .issuer(issuer)
+                    .issueTime(Date.from(now))
+                    .notBeforeTime(Date.from(now.minusSeconds(1)))
+                    .expirationTime(Date.from(expiresAt));
+            if (subject != null) {
+                claims.subject(subject);
+            }
+            if (audience != null) {
+                claims.audience(List.of(audience));
+            }
 
-        Instant now = Instant.now();
-        JWTClaimsSet.Builder claims = new JWTClaimsSet.Builder()
-                .issuer(issuer)
-                .issueTime(Date.from(now))
-                .notBeforeTime(Date.from(now.minusSeconds(1)))
-                .expirationTime(Date.from(expiresAt));
-        if (subject != null) {
-            claims.subject(subject);
+            SignedJWT signed = new SignedJWT(
+                    new JWSHeader.Builder(algorithm).build(),
+                    claims.build());
+            signed.sign(new MACSigner(signingKey));
+            return signed.serialize();
+        } catch (Exception exception) {
+            throw new IllegalStateException("Unable to create test bearer token.", exception);
         }
-        if (audience != null) {
-            claims.audience(List.of(audience));
-        }
-
-        SignedJWT signed = new SignedJWT(
-                new JWSHeader.Builder(algorithm).build(),
-                claims.build());
-        signed.sign(new MACSigner(signingKey));
-        return signed.serialize();
     }
 }
