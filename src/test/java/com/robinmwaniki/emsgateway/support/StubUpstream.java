@@ -46,11 +46,19 @@ public final class StubUpstream implements AutoCloseable {
 
                     String authenticatedUser = request.requestHeaders().get("X-Authenticated-User");
                     String forwardedUser = request.requestHeaders().get("X-Forwarded-User");
+                    String userRole = request.requestHeaders().get("X-User-Role");
+                    String remoteUser = request.requestHeaders().get("Remote-User");
                     if (authenticatedUser != null) {
                         upstreamResponse = upstreamResponse.header("X-Stub-Authenticated-User", authenticatedUser);
                     }
                     if (forwardedUser != null) {
                         upstreamResponse = upstreamResponse.header("X-Stub-Forwarded-User", forwardedUser);
+                    }
+                    if (userRole != null) {
+                        upstreamResponse = upstreamResponse.header("X-Stub-User-Role", userRole);
+                    }
+                    if (remoteUser != null) {
+                        upstreamResponse = upstreamResponse.header("X-Stub-Remote-User", remoteUser);
                     }
 
                     return request.receive().aggregate().asString().defaultIfEmpty("")
