@@ -5,6 +5,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import reactor.core.publisher.Mono;
 import reactor.netty.DisposableServer;
 import reactor.netty.http.server.HttpServer;
+import reactor.netty.http.server.HttpServerResponse;
 
 /**
  * Small in-process HTTP upstream for gateway integration tests.
@@ -35,25 +36,26 @@ public final class StubUpstream implements AutoCloseable {
                 .port(0)
                 .handle((request, response) -> {
                     requestCount.incrementAndGet();
+                    HttpServerResponse upstreamResponse = response
+                            .status(status.get())
+                            .header("Content-Type", "application/json")
+                            .header("X-Stub-Upstream", name)
+                            .header("X-Stub-Upstream-Uri", request.uri())
+                            .header("X-Stub-Authorization-Present",
+                                    request.requestHeaders().contains("Authorization") ? "true" : "false");
+
+                    String authenticatedUser = request.requestHeaders().get("X-Authenticated-User");
+                    String forwardedUser = request.requestHeaders().get("X-Forwarded-User");
+                    if (authenticatedUser != null) {
+                        upstreamResponse = upstreamResponse.header("X-Stub-Authenticated-User", authenticatedUser);
+                    }
+                    if (forwardedUser != null) {
+                        upstreamResponse = upstreamResponse.header("X-Stub-Forwarded-User", forwardedUser);
+                    }
+
                     return request.receive().aggregate().asString().defaultIfEmpty("")
-                            .then(response
-                                    .status(status.get())
-                                    .header("Content-Type", "application/json")
-                                    .header("X-Stub-Upstream", name)
-                                    .header("X-Stub-Upstream-Uri", request.uri())
-                                    .header("X-Stub-Authorization-Present",
-                                            request.requestHeaders().contains("Authorization") ? "true" : "false")
-                                    .headers(headers -> {
-                                        String authenticatedUser = request.requestHeaders().get("X-Authenticated-User");
-                                        String forwardedUser = request.requestHeaders().get("X-Forwarded-User");
-                                        if (authenticatedUser != null) {
-                                            headers.add("X-Stub-Authenticated-User", authenticatedUser);
-                                        }
-                                        if (forwardedUser != null) {
-                                            headers.add("X-Stub-Forwarded-User", forwardedUser);
-                                        }
-                                    })
-                                    .sendString(Mono.just("{\"upstream\":\"" + name + "\"}"))
+                            .then(upstreamResponse
+                                    .sendString(Mono.just("{\\"upstream\\":\\"" + name + "\\"}"))
                                     .then());
                 })
                 .bindNow();
