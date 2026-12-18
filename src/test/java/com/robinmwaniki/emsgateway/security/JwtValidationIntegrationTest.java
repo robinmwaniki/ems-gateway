@@ -220,7 +220,7 @@ class JwtValidationIntegrationTest {
                 claims.subject(subject);
             }
             if (audience != null) {
-                claims.audience(List.of(audience));
+                claims.claim("aud", audience);
             }
 
             SignedJWT signed = new SignedJWT(
