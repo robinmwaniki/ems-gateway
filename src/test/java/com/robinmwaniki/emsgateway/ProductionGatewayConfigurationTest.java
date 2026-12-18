@@ -16,8 +16,9 @@ import org.springframework.test.context.TestPropertySource;
 @SpringBootTest
 @ActiveProfiles("prod")
 @TestPropertySource(properties = {
-        "KEYCLOAK_ISSUER_URI=https://identity.example.test/realms/ems",
-        "KEYCLOAK_JWK_SET_URI=https://identity.example.test/realms/ems/protocol/openid-connect/certs",
+        "JWT_SECRET=MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWYwMTIzNDU2Nzg5YWJjZGVm",
+        "JWT_ISSUER=employee-management-system",
+        "JWT_AUDIENCE=ems-api",
         "EMS_API_URL=https://api.example.test",
         "FINANCE_URL=https://finance.example.test",
         "FRONTEND_URL=https://app.example.test",
