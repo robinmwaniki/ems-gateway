@@ -41,6 +41,18 @@ public final class StubUpstream implements AutoCloseable {
                                     .header("Content-Type", "application/json")
                                     .header("X-Stub-Upstream", name)
                                     .header("X-Stub-Upstream-Uri", request.uri())
+                                    .header("X-Stub-Authorization-Present",
+                                            request.requestHeaders().contains("Authorization") ? "true" : "false")
+                                    .headers(headers -> {
+                                        String authenticatedUser = request.requestHeaders().get("X-Authenticated-User");
+                                        String forwardedUser = request.requestHeaders().get("X-Forwarded-User");
+                                        if (authenticatedUser != null) {
+                                            headers.add("X-Stub-Authenticated-User", authenticatedUser);
+                                        }
+                                        if (forwardedUser != null) {
+                                            headers.add("X-Stub-Forwarded-User", forwardedUser);
+                                        }
+                                    })
                                     .sendString(Mono.just("{\"upstream\":\"" + name + "\"}"))
                                     .then());
                 })
