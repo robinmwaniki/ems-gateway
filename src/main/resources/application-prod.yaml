@@ -19,13 +19,6 @@ server:
   forward-headers-strategy: ${SERVER_FORWARD_HEADERS_STRATEGY:none}
 
 spring:
-  security:
-    oauth2:
-      resourceserver:
-        jwt:
-          issuer-uri: ${KEYCLOAK_ISSUER_URI}
-          jwk-set-uri: ${KEYCLOAK_JWK_SET_URI}
-          audiences: ems-api
   cloud:
     gateway:
       server:
@@ -53,6 +46,31 @@ spring:
               predicates:
                 - Path=/api/**
               filters:
+                - RemoveRequestHeader=X-Authenticated-User
+                - RemoveRequestHeader=X-Authenticated-Roles
+                - RemoveRequestHeader=X-Authenticated-Permissions
+                - RemoveRequestHeader=X-Authenticated-Email
+                - RemoveRequestHeader=X-Authenticated-Role
+                - RemoveRequestHeader=X-Authenticated-Groups
+                - RemoveRequestHeader=X-User-Id
+                - RemoveRequestHeader=X-User-Username
+                - RemoveRequestHeader=X-User-Role
+                - RemoveRequestHeader=X-User-Roles
+                - RemoveRequestHeader=X-User-Permissions
+                - RemoveRequestHeader=X-Forwarded-Groups
+                - RemoveRequestHeader=X-Forwarded-Preferred-Username
+                - RemoveRequestHeader=X-Auth-Request-Preferred-Username
+                - RemoveRequestHeader=X-Auth-Request-Access-Token
+                - RemoveRequestHeader=Remote-User
+                - RemoveRequestHeader=Remote-Role
+                - RemoveRequestHeader=X-Remote-User
+                - RemoveRequestHeader=X-Remote-Role
+                - RemoveRequestHeader=X-Auth-Request-User
+                - RemoveRequestHeader=X-Auth-Request-Email
+                - RemoveRequestHeader=X-Auth-Request-Groups
+                - RemoveRequestHeader=X-Forwarded-User
+                - RemoveRequestHeader=X-Forwarded-Email
+                - RemoveRequestHeader=X-Forwarded-Roles
                 - name: CircuitBreaker
                   args:
                     name: emsApiCircuitBreaker
@@ -71,6 +89,31 @@ spring:
               predicates:
                 - Path=/finance/**
               filters:
+                - RemoveRequestHeader=X-Authenticated-User
+                - RemoveRequestHeader=X-Authenticated-Roles
+                - RemoveRequestHeader=X-Authenticated-Permissions
+                - RemoveRequestHeader=X-Authenticated-Email
+                - RemoveRequestHeader=X-Authenticated-Role
+                - RemoveRequestHeader=X-Authenticated-Groups
+                - RemoveRequestHeader=X-User-Id
+                - RemoveRequestHeader=X-User-Username
+                - RemoveRequestHeader=X-User-Role
+                - RemoveRequestHeader=X-User-Roles
+                - RemoveRequestHeader=X-User-Permissions
+                - RemoveRequestHeader=X-Forwarded-Groups
+                - RemoveRequestHeader=X-Forwarded-Preferred-Username
+                - RemoveRequestHeader=X-Auth-Request-Preferred-Username
+                - RemoveRequestHeader=X-Auth-Request-Access-Token
+                - RemoveRequestHeader=Remote-User
+                - RemoveRequestHeader=Remote-Role
+                - RemoveRequestHeader=X-Remote-User
+                - RemoveRequestHeader=X-Remote-Role
+                - RemoveRequestHeader=X-Auth-Request-User
+                - RemoveRequestHeader=X-Auth-Request-Email
+                - RemoveRequestHeader=X-Auth-Request-Groups
+                - RemoveRequestHeader=X-Forwarded-User
+                - RemoveRequestHeader=X-Forwarded-Email
+                - RemoveRequestHeader=X-Forwarded-Roles
                 - name: CircuitBreaker
                   args:
                     name: financeCircuitBreaker
@@ -90,6 +133,13 @@ spring:
               order: 1000
               predicates:
                 - Path=/**
+
+ems:
+  security:
+    jwt:
+      secret: ${JWT_SECRET}
+      issuer: ${JWT_ISSUER:employee-management-system}
+      audience: ${JWT_AUDIENCE:ems-api}
 
 management:
   endpoints:

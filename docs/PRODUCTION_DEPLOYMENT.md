@@ -1,8 +1,8 @@
 # EMS Gateway production deployment
 
-The local Compose stack remains a development-only environment. It uses stub upstreams, a development Keycloak realm and default credentials. Never deploy that Compose stack or realm file unchanged.
+The local Compose stack remains a development-only environment. It uses stub upstreams and a local-only shared HMAC secret. Never deploy that Compose stack unchanged.
 
-The production Docker image starts with the `prod` Spring profile by default. It contains only the gateway application, runs as an unprivileged user, listens on port `9000`, and exposes a readiness health check at `/actuator/health/readiness`. Production configuration requires explicit upstream and identity-provider URLs; it has no localhost or development credential fallbacks.
+The production Docker image starts with the `prod` Spring profile by default. It contains only the gateway application, runs as an unprivileged user, listens on port `9000`, and exposes a readiness health check at `/actuator/health/readiness`. Production configuration requires explicit upstream URLs and the shared backend HMAC signing key; it has no localhost or development credential fallbacks.
 
 ## Required environment
 
@@ -15,8 +15,9 @@ Set these values in the hosting provider's environment/secret manager:
 | `EMS_API_URL` | yes | Reachable HTTPS origin for the Spring Boot EMS backend. |
 | `FINANCE_URL` | yes | Reachable HTTPS origin for the Finance upstream if the `/finance/**` route is retained. |
 | `FRONTEND_URL` | yes | Reachable HTTPS origin for the React frontend. |
-| `KEYCLOAK_ISSUER_URI` | yes | Exact HTTPS issuer URI that appears in issued access tokens. |
-| `KEYCLOAK_JWK_SET_URI` | yes | HTTPS JWK-set endpoint reachable from the gateway network. |
+| `JWT_SECRET` | yes | Same Base64 HMAC key used by the EMS backend; at least 32 decoded bytes. The gateway allows HS256 only. |
+| `JWT_ISSUER` | no (`employee-management-system`) | Exact issuer required in backend-issued access tokens. |
+| `JWT_AUDIENCE` | no (`ems-api`) | Required audience claim for gateway and backend validation. |
 | `CORS_ALLOWED_ORIGINS` | yes | Comma-separated exact browser origins; no wildcard. |
 | `SPRING_DATA_REDIS_HOST` / `SPRING_DATA_REDIS_PORT` | yes | Reachable Redis endpoint (default port `6379`). |
 | `SPRING_DATA_REDIS_PASSWORD` | when required | Redis authentication secret; inject from the provider secret manager. |
@@ -37,7 +38,7 @@ Set these values in the hosting provider's environment/secret manager:
 
 The gateway does not connect to PostgreSQL. Redis is required for distributed route rate limiting; provide a dedicated Redis instance reachable from every gateway replica. The gateway currently exports traces to an OTLP collector when configured. Logs are written to standard output; the platform should collect them.
 
-The gateway validates tokens against the Keycloak issuer, JWK set and the fixed `ems-api` audience. Redis-backed rate limiting uses the authenticated principal name for API requests and the direct socket peer IP for requests without an authenticated principal; client-supplied `X-Forwarded-For` is not used as an identity. API and finance rate, concurrency and request-body limits are independently configurable. The gateway rejects declared oversized bodies before forwarding and counts streamed/chunked body bytes without buffering the complete payload; requests above the configured limit receive a standardized `413 REQUEST_TOO_LARGE` response. The default body limit is 10 MiB per API/Finance request and can be raised independently when legitimate document uploads require it. The route bulkhead uses non-blocking permit acquisition and immediately returns a standardized `503 UPSTREAM_CAPACITY_EXCEEDED` response when a route reaches its concurrency cap; it does not queue or block request threads. The `ems.gateway.bulkhead.active`, `ems.gateway.bulkhead.capacity`, and `ems.gateway.bulkhead.rejected` Micrometer metrics expose active requests, configured capacity and rejected requests by low-cardinality route ID. Limits apply per gateway instance; size them against the total number of replicas and upstream capacity. Redis errors fail closed (the gateway does not silently bypass quotas), so configure Redis availability, TLS, credentials, connection limits and backups/HA according to the hosting provider. It does not need Keycloak administrator credentials. Keep Keycloak admin passwords, database credentials and signing keys in the identity provider's own secret manager; never copy them into the gateway environment.
+The gateway validates backend-issued tokens with HS256, the exact `JWT_ISSUER`, the `JWT_AUDIENCE`, a non-empty subject and valid expiry/not-before timestamps. A missing, malformed or too-short `JWT_SECRET` prevents startup; invalid signature/issuer/audience/expiry/subject requests fail closed. The gateway forwards the original bearer token and the backend validates it again, reloads enabled-account state and current permissions from PostgreSQL, and enforces the domain permission rules. The gateway does not inject identity headers; it strips client-supplied `X-Authenticated-*`, `X-Auth-Request-*` and `X-Forwarded-User/Email/Roles` headers before protected upstream forwarding. Normal `X-Forwarded-For` handling remains separate transport metadata and must be trusted only through the backend's configured proxy CIDRs. Redis-backed rate limiting uses the authenticated principal name for API requests and the direct socket peer IP for requests without an authenticated principal; client-supplied `X-Forwarded-For` is not used as an identity. API and finance rate, concurrency and request-body limits are independently configurable. The gateway rejects declared oversized bodies before forwarding and counts streamed/chunked body bytes without buffering the complete payload; requests above the configured limit receive a standardized `413 REQUEST_TOO_LARGE` response. The default body limit is 10 MiB per API/Finance request and can be raised independently when legitimate document uploads require it. The route bulkhead uses non-blocking permit acquisition and immediately returns a standardized `503 UPSTREAM_CAPACITY_EXCEEDED` response when a route reaches its concurrency cap; it does not queue or block request threads. The `ems.gateway.bulkhead.active`, `ems.gateway.bulkhead.capacity`, and `ems.gateway.bulkhead.rejected` Micrometer metrics expose active requests, configured capacity and rejected requests by low-cardinality route ID. Limits apply per gateway instance; size them against the total number of replicas and upstream capacity. Redis errors fail closed (the gateway does not silently bypass quotas), so configure Redis availability, TLS, credentials, connection limits and backups/HA according to the hosting provider. The same HMAC secret is capable of signing as well as verifying tokens, so the gateway is part of the trusted token-signing boundary. Restrict secret access to the backend and gateway workloads; never expose it to React, logs or issue comments. Rotate it only in a coordinated backend/gateway release: update both secret stores, restart both components, invalidate old tokens and require users to authenticate again. The current validator does not support overlapping old/new keys.
 
 ## Container build and local run
 
@@ -49,8 +50,9 @@ docker run --rm --publish 9000:9000 \
   --env EMS_API_URL=https://ems-api.example.com \
   --env FINANCE_URL=https://finance.example.com \
   --env FRONTEND_URL=https://ems.example.com \
-  --env KEYCLOAK_ISSUER_URI=https://identity.example.com/realms/ems \
-  --env KEYCLOAK_JWK_SET_URI=https://identity.example.com/realms/ems/protocol/openid-connect/certs \
+  --env JWT_SECRET="$JWT_SECRET" \
+  --env JWT_ISSUER=employee-management-system \
+  --env JWT_AUDIENCE=ems-api \
   --env CORS_ALLOWED_ORIGINS=https://ems.example.com \
   ems-gateway:local
 ```
@@ -67,7 +69,7 @@ Use a secret manager or workload identity for credentials in real deployments; t
 - **Kubernetes:** set container port `9000`, readiness path `/actuator/health/readiness`, liveness path `/actuator/health/liveness`, resource requests/limits and Secret references. Terminate public TLS at the ingress.
 - **Private Docker host:** run the same image behind a TLS reverse proxy; publish only the proxy publicly and keep the gateway on a private network.
 
-No provider-specific application code is required. The backend, frontend and identity provider may live on separate providers, provided the gateway has DNS and network access to their configured HTTPS origins. If a service is private, connect networks using the provider's private networking, peering or VPN rather than assuming containers share a network.
+No provider-specific application code is required. The backend, frontend and gateway may live on separate providers, provided the gateway has DNS and network access to the configured HTTPS upstream origins. If a service is private, connect networks using the provider's private networking, peering or VPN rather than assuming containers share a network.
 
 ## TLS, CORS and proxy trust
 

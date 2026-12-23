@@ -73,6 +73,7 @@ jobs:
         env:
           # Compose requires this value even when the optional monitoring profile is inactive.
           GRAFANA_ADMIN_PASSWORD: ci-validation-only
+          JWT_SECRET: MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWYwMTIzNDU2Nzg5YWJjZGVm
         run: docker compose config --quiet
 
       - name: Build production container
@@ -83,8 +84,9 @@ jobs:
 
       - name: Smoke-test production readiness and liveness
         env:
-          KEYCLOAK_ISSUER_URI: https://identity.example.test/realms/ems
-          KEYCLOAK_JWK_SET_URI: https://identity.example.test/realms/ems/protocol/openid-connect/certs
+          JWT_SECRET: MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWYwMTIzNDU2Nzg5YWJjZGVm
+          JWT_ISSUER: employee-management-system
+          JWT_AUDIENCE: ems-api
           EMS_API_URL: http://127.0.0.1:8080
           FINANCE_URL: http://127.0.0.1:8081
           FRONTEND_URL: http://127.0.0.1:5173
@@ -103,8 +105,9 @@ jobs:
           docker run --detach --name ems-gateway-ci --network ems-gateway-ci --publish 9000:9000 \
             --env SPRING_PROFILES_ACTIVE=prod \
             --env SPRING_DATA_REDIS_HOST=ems-gateway-redis-ci \
-            --env KEYCLOAK_ISSUER_URI \
-            --env KEYCLOAK_JWK_SET_URI \
+            --env JWT_SECRET \
+            --env JWT_ISSUER \
+            --env JWT_AUDIENCE \
             --env EMS_API_URL \
             --env FINANCE_URL \
             --env FRONTEND_URL \
